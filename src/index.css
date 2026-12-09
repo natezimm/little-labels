@@ -40,11 +40,15 @@
 
 @media print {
   html,
-  body {
-    width: 62mm;
+  body,
+  #root {
+    width: 62mm !important;
+    height: auto !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -56,12 +60,13 @@
     padding: 0 !important;
   }
 
-  .thermal-label-card {
-    width: 62mm !important;
-    height: 29mm !important;
+  /* Sized slightly inside 62mm x 29mm so iOS Safari AirPrint never overflows onto a blank second page */
+  .thermal-label-sheet .thermal-label-card {
+    width: 60mm !important;
+    height: 27.5mm !important;
     box-sizing: border-box !important;
-    margin: 0 !important;
-    padding: 2.5mm 3.5mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 3mm !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -70,11 +75,14 @@
     overflow: hidden !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .thermal-label-sheet .thermal-label-card:not(:last-child) {
     break-after: page;
     page-break-after: always;
   }
 
-  .thermal-label-card:last-child {
+  .thermal-label-sheet .thermal-label-card:last-child {
     break-after: auto;
     page-break-after: auto;
   }

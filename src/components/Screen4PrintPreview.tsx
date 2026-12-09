@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { LabelItem, LabelLayout } from '../types';
 import { ThermalLabel } from './ThermalLabel';
-import { ArrowLeft, Printer, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Printer, CheckCircle, AlertCircle, Check } from 'lucide-react';
 
 interface Screen4PrintPreviewProps {
   labels: LabelItem[];
@@ -26,14 +26,50 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
   printerModel,
   labelLayout,
 }) => {
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => labels.map((l) => l.id));
   const [printSuccess, setPrintSuccess] = useState(false);
 
-  const handlePrintAll = () => {
-    if (labels.length === 0) return;
+  // Keep selection synced if labels list changes
+  useEffect(() => {
+    setSelectedIds(labels.map((l) => l.id));
+  }, [labels]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const selectedLabels = useMemo(
+    () => labels.filter((item) => selectedSet.has(item.id)),
+    [labels, selectedSet]
+  );
+
+  const allSelected = labels.length > 0 && selectedLabels.length === labels.length;
+
+  const toggleLabel = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id]
+    );
+  };
+
+  const toggleAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(labels.map((l) => l.id));
+    }
+  };
+
+  const handlePrintSelected = () => {
+    if (selectedLabels.length === 0) return;
     window.print();
     setPrintSuccess(true);
     setTimeout(() => setPrintSuccess(false), 3000);
   };
+
+  const printButtonText =
+    selectedLabels.length === 0
+      ? 'Select Labels to Print'
+      : allSelected
+        ? `Print ${selectedLabels.length} ${selectedLabels.length === 1 ? 'Label' : 'Labels'}`
+        : `Print ${selectedLabels.length} of ${labels.length} Labels`;
 
   return (
     <div className="w-full min-h-screen print:min-h-0 flex flex-col print:block bg-[#F7F7F5] print:bg-white text-neutral-900 font-sans">
@@ -66,15 +102,16 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
         <div className="print:hidden bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-semibold animate-in fade-in">
           <CheckCircle className="w-4 h-4" />
           <span>
-            Print dialog opened for {labels.length} {labels.length === 1 ? 'label' : 'labels'}
+            Print dialog opened for {selectedLabels.length}{' '}
+            {selectedLabels.length === 1 ? 'label' : 'labels'}
           </span>
         </div>
       )}
 
-      {/* Physical Labels Roll Preview */}
-      <div className="flex-1 p-5 print:p-0 flex flex-col print:block items-center gap-4 print:gap-0">
-        {/* Subtle Child Confirmation Pill */}
-        <div className="print:hidden w-full max-w-[280px] flex items-center justify-between px-1">
+      {/* Interactive On-Screen Preview (Hidden during Print) */}
+      <div className="print:hidden flex-1 p-5 flex flex-col items-center gap-4">
+        {/* Child Confirmation & Select All Bar */}
+        <div className="w-full max-w-[280px] flex items-center justify-between px-1">
           <div className="flex items-center gap-1.5">
             <div
               className="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-2xs"
@@ -87,24 +124,59 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
             </span>
           </div>
 
-          <span className="text-xs text-neutral-400 font-medium">
-            {labels.length} {labels.length === 1 ? 'sticker' : 'stickers'}
-          </span>
+          {labels.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-xs font-semibold transition-opacity hover:opacity-80"
+              style={{ color: activeChildColor }}
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+          )}
         </div>
 
-        <div className="thermal-label-sheet flex flex-col items-center gap-3.5 w-full">
-          {labels.map((item) => (
-            <ThermalLabel
-              key={item.id}
-              label={item}
-              childFullName={activeChildFullName}
-              formattedDate={formattedDate}
-              layout={labelLayout}
-            />
-          ))}
+        {labels.length > 0 && (
+          <p className="text-[11px] text-neutral-400 -mt-2 w-full max-w-[280px] px-1">
+            Tap any label to include or skip it ({selectedLabels.length} of {labels.length} selected)
+          </p>
+        )}
+
+        <div className="flex flex-col items-center gap-3.5 w-full">
+          {labels.map((item) => {
+            const isSelected = selectedSet.has(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => toggleLabel(item.id)}
+                aria-pressed={isSelected}
+                className={`relative rounded-xl text-left transition-all active:scale-[0.985] focus:outline-none ${
+                  isSelected ? 'opacity-100' : 'opacity-40 grayscale-[20%]'
+                }`}
+              >
+                <ThermalLabel
+                  label={item}
+                  childFullName={activeChildFullName}
+                  formattedDate={formattedDate}
+                  layout={labelLayout}
+                />
+
+                {/* Selection Indicator Badge */}
+                <span
+                  className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#F7F7F5] shadow-xs transition-colors ${
+                    isSelected ? 'text-white' : 'bg-white text-transparent ring-1 ring-neutral-300'
+                  }`}
+                  style={isSelected ? { backgroundColor: activeChildColor } : undefined}
+                >
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+              </button>
+            );
+          })}
 
           {labels.length === 0 && (
-            <div className="print:hidden py-16 text-center text-neutral-400">
+            <div className="py-16 text-center text-neutral-400">
               <AlertCircle className="w-7 h-7 mx-auto mb-2 opacity-40" />
               <p className="text-xs">No labels queued for {activeChildFirstName}.</p>
             </div>
@@ -112,22 +184,33 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
         </div>
       </div>
 
+      {/* Dedicated Print-Only Sheet (Renders ONLY Selected Labels, 1 Per Page) */}
+      <div className="hidden print:block thermal-label-sheet">
+        {selectedLabels.map((item) => (
+          <ThermalLabel
+            key={item.id}
+            label={item}
+            childFullName={activeChildFullName}
+            formattedDate={formattedDate}
+            layout={labelLayout}
+          />
+        ))}
+      </div>
+
       {/* Bottom Sticky Action Bar: Print Button with Child's Hue */}
       <div className="print:hidden bg-white/90 backdrop-blur-md px-5 py-4 border-t border-neutral-200/70 sticky bottom-0 z-20">
         <button
-          onClick={handlePrintAll}
-          disabled={labels.length === 0}
+          onClick={handlePrintSelected}
+          disabled={selectedLabels.length === 0}
           className={`w-full py-3.5 rounded-full text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98 ${
-            labels.length === 0
+            selectedLabels.length === 0
               ? 'opacity-40 cursor-not-allowed bg-neutral-300'
               : 'hover:opacity-95'
           }`}
-          style={{ backgroundColor: labels.length === 0 ? undefined : activeChildColor }}
+          style={{ backgroundColor: selectedLabels.length === 0 ? undefined : activeChildColor }}
         >
           <Printer className="w-4 h-4" />
-          <span>
-            {`Print ${labels.length} ${labels.length === 1 ? 'Label' : 'Labels'}`}
-          </span>
+          <span>{printButtonText}</span>
         </button>
       </div>
     </div>
