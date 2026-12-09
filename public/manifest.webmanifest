@@ -2,7 +2,7 @@
   "name": "Little Labels",
   "short_name": "Little Labels",
   "start_url": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#F7F7F5",
   "theme_color": "#F7F7F5",
   "icons": [
