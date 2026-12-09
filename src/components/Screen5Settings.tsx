@@ -17,17 +17,10 @@ interface Screen5SettingsProps {
   onChangeDateFormat: (fmt: DateFormat) => void;
   labelLayout: LabelLayout;
   onChangeLabelLayout: (layout: LabelLayout) => void;
-  printerModel: string;
-  onChangePrinterModel: (model: string) => void;
   selectedDateISO: string;
   onBack: () => void;
 }
 
-const PRINTER_MODELS = [
-  { id: 'Brother QL-810W', label: 'Brother QL-810W', desc: 'Wi-Fi / AirPrint' },
-  { id: 'Brother QL-800', label: 'Brother QL-800', desc: 'USB Direct' },
-  { id: 'Brother QL-1110NWB', label: 'Brother QL-1110NWB', desc: 'Wi-Fi / Bluetooth' },
-];
 
 const DATE_FORMATS: { id: DateFormat; label: string }[] = [
   { id: 'MM/DD/YY', label: 'MM/DD/YY' },
@@ -74,8 +67,6 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
   onChangeDateFormat,
   labelLayout,
   onChangeLabelLayout,
-  printerModel,
-  onChangePrinterModel,
   selectedDateISO,
   onBack,
 }) => {
@@ -389,38 +380,6 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
           </div>
         </section>
 
-        {/* Printer Selection Section */}
-        <section>
-          <div className="mb-2 px-1">
-            <h2 className="text-xs font-medium text-neutral-400 uppercase tracking-wider">
-              Thermal Printer
-            </h2>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
-            {PRINTER_MODELS.map((p) => {
-              const isSelected = printerModel === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => onChangePrinterModel(p.id)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-neutral-50/70 transition-colors"
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-neutral-900">{p.label}</div>
-                    <div className="text-xs text-neutral-400">{p.desc} · 2.4" × 1.1"</div>
-                  </div>
-                  {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3" />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
 
         {/* App Refresh (bypasses GitHub Pages cache on iOS Home Screen app) */}
         <section className="pb-4">

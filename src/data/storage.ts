@@ -8,7 +8,6 @@ const STORAGE_KEYS = {
   ACTIVE_CHILD: 'little_labels_active_child_v2',
   DATE_FORMAT: 'little_labels_date_format_v2',
   LABEL_LAYOUT: 'little_labels_layout_v2',
-  PRINTER_MODEL: 'little_labels_printer_model_v2',
 };
 
 const LEGACY_CHILDREN_KEY = 'little_labels_children';
@@ -177,19 +176,4 @@ export const storage = {
     }
   },
 
-  getPrinterModel: (): string => {
-    try {
-      return localStorage.getItem(STORAGE_KEYS.PRINTER_MODEL) || 'Brother QL-810W';
-    } catch {
-      return 'Brother QL-810W';
-    }
-  },
-
-  savePrinterModel: (model: string): void => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.PRINTER_MODEL, model);
-    } catch (e) {
-      console.warn('Failed to save printer model', e);
-    }
-  },
 };

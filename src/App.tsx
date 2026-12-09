@@ -23,7 +23,6 @@ export const App: React.FC = () => {
   const [selectedDateISO, setSelectedDateISO] = useState<string>(() => getTomorrowISO());
   const [dateFormat, setDateFormat] = useState<DateFormat>(() => storage.getDateFormat());
   const [labelLayout, setLabelLayout] = useState<LabelLayout>(() => storage.getLabelLayout());
-  const [printerModel, setPrinterModel] = useState<string>(() => storage.getPrinterModel());
 
   // Labels & Favorites (both scoped per child)
   const [labels, setLabels] = useState<LabelItem[]>(() => storage.getLabels());
@@ -60,9 +59,6 @@ export const App: React.FC = () => {
     storage.saveLabelLayout(labelLayout);
   }, [labelLayout]);
 
-  useEffect(() => {
-    storage.savePrinterModel(printerModel);
-  }, [printerModel]);
 
   // Formatted date string for labels and previews
   const formattedDate = useMemo(
@@ -191,7 +187,6 @@ export const App: React.FC = () => {
           activeChildColor={activeChild.color}
           activeChildAvatar={activeChild.avatarLetter}
           formattedDate={formattedDate}
-          printerModel={printerModel}
           labelLayout={labelLayout}
         />
       );
@@ -206,8 +201,6 @@ export const App: React.FC = () => {
           onChangeDateFormat={setDateFormat}
           labelLayout={labelLayout}
           onChangeLabelLayout={setLabelLayout}
-          printerModel={printerModel}
-          onChangePrinterModel={setPrinterModel}
           selectedDateISO={selectedDateISO}
           onBack={() => setScreen('daily')}
         />

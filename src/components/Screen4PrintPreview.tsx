@@ -11,7 +11,6 @@ interface Screen4PrintPreviewProps {
   activeChildColor: string;
   activeChildAvatar: string;
   formattedDate: string;
-  printerModel: string;
   labelLayout: LabelLayout;
 }
 
@@ -23,7 +22,6 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
   activeChildColor,
   activeChildAvatar,
   formattedDate,
-  printerModel,
   labelLayout,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>(() => labels.map((l) => l.id));
@@ -91,10 +89,6 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
             </p>
           </div>
         </div>
-
-        <span className="text-xs font-medium text-neutral-400 bg-neutral-100 px-2.5 py-1 rounded-full">
-          {printerModel}
-        </span>
       </div>
 
       {/* Confirmation Banner */}
