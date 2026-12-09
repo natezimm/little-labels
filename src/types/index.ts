@@ -16,6 +16,7 @@ export interface LabelItem {
   contents: string;
   ounces?: number | null;
   meal?: MealType | null;
+  includeDate?: boolean;
 }
 
 export interface Child {

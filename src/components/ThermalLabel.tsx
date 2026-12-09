@@ -20,8 +20,9 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
   const baseWidth = 280;
   const baseHeight = 146;
   const trimmedContents = label.contents.trim();
-  const isNameDateOnly = trimmedContents.length === 0;
-  const mealText = !isNameDateOnly && label.meal ? label.meal : null;
+  const isNameOnlyOrDate = trimmedContents.length === 0;
+  const showDate = label.includeDate !== false;
+  const mealText = !isNameOnlyOrDate && label.meal ? label.meal : null;
 
   return (
     <div
@@ -31,15 +32,25 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
       }}
       className="thermal-label-card bg-white text-black rounded-xl shadow-xs border border-neutral-300/90 px-4 py-3 flex flex-col justify-between font-thermal select-none overflow-hidden"
     >
-      {/* Name & Date only label (diapers, wipes, bags) */}
-      {isNameDateOnly ? (
-        <div className="my-auto print:pt-[3.5mm] text-center space-y-1.5 print:space-y-1">
-          <div className="font-extrabold text-[18px] print:text-[13pt] tracking-wide uppercase leading-tight text-black truncate">
+      {/* Name only or Name & Date only label (diapers, wipes, bags, clothes) */}
+      {isNameOnlyOrDate ? (
+        <div
+          className={`my-auto ${
+            showDate ? 'print:pt-[3.5mm] space-y-1.5 print:space-y-1' : 'print:pt-[5.5mm]'
+          } text-center`}
+        >
+          <div
+            className={`font-extrabold ${
+              showDate ? 'text-[18px] print:text-[13pt]' : 'text-[21px] print:text-[15pt]'
+            } tracking-wide uppercase leading-tight text-black truncate`}
+          >
             {childFullName || 'FIRST LAST'}
           </div>
-          <div className="text-[13px] print:text-[9.5pt] font-semibold text-neutral-700 print:text-black font-mono">
-            {formattedDate}
-          </div>
+          {showDate && (
+            <div className="text-[13px] print:text-[9.5pt] font-semibold text-neutral-700 print:text-black font-mono">
+              {formattedDate}
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -50,9 +61,11 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 <span className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                   {childFullName || 'FIRST LAST'}
                 </span>
-                <span className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black shrink-0 font-mono">
-                  {formattedDate}
-                </span>
+                {showDate && (
+                  <span className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black shrink-0 font-mono">
+                    {formattedDate}
+                  </span>
+                )}
               </div>
 
               <div className="pt-1 print:pt-[3mm] my-auto flex items-center justify-between gap-2">
@@ -81,9 +94,11 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 <div className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                   {childFullName || 'FIRST LAST'}
                 </div>
-                <div className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black mt-0.5 leading-none">
-                  {formattedDate}
-                </div>
+                {showDate && (
+                  <div className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black mt-0.5 leading-none">
+                    {formattedDate}
+                  </div>
+                )}
               </div>
 
               <div className="pt-1 print:pt-[2mm] my-auto flex items-center justify-between gap-2">
@@ -111,16 +126,20 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
               <div className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                 {childFullName || 'FIRST LAST'}
               </div>
-              <div className="flex items-center justify-center gap-1.5">
-                {mealText && (
-                  <span className="bg-black text-white text-[8.5px] print:text-[6.2pt] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none">
-                    {mealText}
-                  </span>
-                )}
-                <span className="text-[11px] print:text-[8pt] font-semibold text-neutral-600 print:text-black font-mono">
-                  {formattedDate}
-                </span>
-              </div>
+              {(mealText || showDate) && (
+                <div className="flex items-center justify-center gap-1.5">
+                  {mealText && (
+                    <span className="bg-black text-white text-[8.5px] print:text-[6.2pt] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none">
+                      {mealText}
+                    </span>
+                  )}
+                  {showDate && (
+                    <span className="text-[11px] print:text-[8pt] font-semibold text-neutral-600 print:text-black font-mono">
+                      {formattedDate}
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="pt-1 print:pt-[2mm] border-t border-black/10 print:border-black/30">
                 <p className="font-bold text-[15px] print:text-[11pt] leading-tight text-black line-clamp-2 break-words">
                   {trimmedContents}

@@ -120,8 +120,29 @@ export const App: React.FC = () => {
       contents: '',
       ounces: null,
       meal: null,
+      includeDate: true,
     };
     setLabels((prev) => [...prev, newItem]);
+  };
+
+  const handleAddNameOnly = () => {
+    const newItem: LabelItem = {
+      id: `l-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      childId: activeChild.id,
+      contents: '',
+      ounces: null,
+      meal: null,
+      includeDate: false,
+    };
+    setLabels((prev) => [...prev, newItem]);
+  };
+
+  const handleToggleDate = (id: string) => {
+    setLabels((prev) =>
+      prev.map((l) =>
+        l.id === id ? { ...l, includeDate: l.includeDate === false } : l
+      )
+    );
   };
 
   const handleDuplicateLabel = (id: string) => {
@@ -151,13 +172,20 @@ export const App: React.FC = () => {
     contents: string;
     ounces: number | null;
     meal: MealType | null;
+    includeDate: boolean;
     copies: number;
   }) => {
     if (editingLabel) {
       setLabels((prev) =>
         prev.map((l) =>
           l.id === editingLabel.id
-            ? { ...l, contents: data.contents, ounces: data.ounces, meal: data.meal }
+            ? {
+                ...l,
+                contents: data.contents,
+                ounces: data.ounces,
+                meal: data.meal,
+                includeDate: data.includeDate,
+              }
             : l
         )
       );
@@ -169,6 +197,7 @@ export const App: React.FC = () => {
         contents: data.contents,
         ounces: data.ounces,
         meal: data.meal,
+        includeDate: data.includeDate,
       }));
       setLabels((prev) => [...prev, ...newItems]);
     }
@@ -238,6 +267,8 @@ export const App: React.FC = () => {
         favorites={activeChildFavorites}
         onAddFromFavorite={handleAddFromFavorite}
         onAddNameDateOnly={handleAddNameDateOnly}
+        onAddNameOnly={handleAddNameOnly}
+        onToggleDate={handleToggleDate}
         onDuplicateLabel={handleDuplicateLabel}
         onRemoveLabel={handleRemoveLabel}
         onUpdateOunces={handleUpdateOunces}

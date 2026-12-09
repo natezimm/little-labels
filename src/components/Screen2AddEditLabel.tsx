@@ -9,6 +9,7 @@ interface Screen2AddEditLabelProps {
     contents: string;
     ounces: number | null;
     meal: MealType | null;
+    includeDate: boolean;
     copies: number;
   }) => void;
   initialData?: LabelItem | null;
@@ -34,6 +35,7 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
 }) => {
   const [contents, setContents] = useState('');
   const [meal, setMeal] = useState<MealType | null>(null);
+  const [includeDate, setIncludeDate] = useState(true);
   const [includeOunces, setIncludeOunces] = useState(false);
   const [ounces, setOunces] = useState<number>(6);
   const [copies, setCopies] = useState<number>(1);
@@ -42,6 +44,7 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
     if (isOpen) {
       setContents(initialData?.contents || '');
       setMeal(initialData?.meal ?? null);
+      setIncludeDate(initialData?.includeDate !== false);
       const hasOz = typeof initialData?.ounces === 'number' && initialData.ounces > 0;
       setIncludeOunces(hasOz);
       setOunces(hasOz && initialData?.ounces ? initialData.ounces : 6);
@@ -51,7 +54,7 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
 
   if (!isOpen) return null;
 
-  const isNameDateOnly = contents.trim().length === 0;
+  const isBlankContents = contents.trim().length === 0;
 
   const handleContentsChange = (val: string) => {
     setContents(val);
@@ -72,10 +75,19 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
       contents: trimmed,
       ounces: trimmed && includeOunces ? Math.max(0.5, ounces) : null,
       meal: trimmed ? meal : null,
+      includeDate,
       copies: initialData ? 1 : copies,
     });
     onClose();
   };
+
+  const saveButtonLabel = initialData
+    ? 'Save Changes'
+    : isBlankContents
+      ? includeDate
+        ? 'Add Name & Date Label'
+        : 'Add Name Only Label'
+      : 'Add Label';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-xs p-0 sm:p-4">
@@ -89,7 +101,7 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
                 {initialData ? 'Edit Label' : 'New Label'}
               </h2>
               <p className="text-xs text-neutral-400">
-                {childName} · {formattedDate}
+                {includeDate ? `${childName} · ${formattedDate}` : `${childName} · No Date`}
               </p>
             </div>
             <button
@@ -104,10 +116,10 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {/* Contents Input (optional for Name & Date only stickers) */}
+          {/* Contents Input (optional for Name only or Name & Date stickers) */}
           <div>
             <label className="block text-xs font-medium text-neutral-500 mb-1.5">
-              Item Name <span className="text-neutral-400 font-normal">(leave blank for Name & Date only)</span>
+              Item Name <span className="text-neutral-400 font-normal">(optional)</span>
             </label>
             <input
               type="text"
@@ -117,16 +129,55 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
               className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white text-sm font-medium focus:outline-hidden focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-400 transition-all"
               autoFocus
             />
-            {isNameDateOnly && (
+            {isBlankContents && (
               <p className="text-[11px] text-neutral-400 mt-1.5">
-                Prints <span className="font-semibold text-neutral-600">{childName}</span> and{' '}
-                <span className="font-semibold text-neutral-600">{formattedDate}</span> only (great for diapers, wipes, bags).
+                {includeDate ? (
+                  <>
+                    Prints <span className="font-semibold text-neutral-600">{childName}</span> and{' '}
+                    <span className="font-semibold text-neutral-600">{formattedDate}</span> only.
+                  </>
+                ) : (
+                  <>
+                    Prints <span className="font-semibold text-neutral-600">{childName}</span> only in large bold text (great for diapers, wipes, clothes, bottles).
+                  </>
+                )}
               </p>
             )}
           </div>
 
-          {/* Optional Meal Selector (hidden when Name & Date only) */}
-          {!isNameDateOnly && (
+          {/* Date Toggle (Show / Hide) */}
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-medium text-neutral-500">
+              Date on label
+            </label>
+            <div className="flex bg-neutral-100 p-0.5 rounded-lg text-xs">
+              <button
+                type="button"
+                onClick={() => setIncludeDate(true)}
+                className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                  includeDate
+                    ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-neutral-800'
+                }`}
+              >
+                Show Date
+              </button>
+              <button
+                type="button"
+                onClick={() => setIncludeDate(false)}
+                className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                  !includeDate
+                    ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                    : 'text-neutral-500 hover:text-neutral-800'
+                }`}
+              >
+                No Date
+              </button>
+            </div>
+          </div>
+
+          {/* Optional Meal Selector (hidden when blank item name) */}
+          {!isBlankContents && (
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-neutral-500">
                 Meal (optional)
@@ -153,8 +204,8 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
             </div>
           )}
 
-          {/* Bottle Ounces Toggle & Selector (hidden when Name & Date only) */}
-          {!isNameDateOnly && (
+          {/* Bottle Ounces Toggle & Selector (hidden when blank item name) */}
+          {!isBlankContents && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-medium text-neutral-500">
@@ -277,13 +328,7 @@ export const Screen2AddEditLabel: React.FC<Screen2AddEditLabelProps> = ({
             className="w-full py-3 bg-neutral-900 hover:bg-black text-white text-xs font-semibold rounded-xl shadow-sm flex items-center justify-center gap-1.5 active:scale-98 transition-all"
           >
             <Check className="w-4 h-4" />
-            <span>
-              {initialData
-                ? 'Save Changes'
-                : isNameDateOnly
-                  ? 'Add Name & Date Label'
-                  : 'Add Label'}
-            </span>
+            <span>{saveButtonLabel}</span>
           </button>
         </form>
       </div>

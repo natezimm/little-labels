@@ -227,18 +227,28 @@ function buildPageStream(
   layout: LabelLayout
 ): string {
   const nameText = (childFullName || 'FIRST LAST').toUpperCase();
-  const dateText = formattedDate || '';
+  const showDate = label.includeDate !== false;
+  const dateText = showDate ? formattedDate || '' : '';
   const trimmedContents = label.contents.trim();
-  const isNameDateOnly = trimmedContents.length === 0;
-  const mealText = !isNameDateOnly && label.meal ? label.meal.toUpperCase() : '';
+  const isNameOnlyOrDate = trimmedContents.length === 0;
+  const mealText = !isNameOnlyOrDate && label.meal ? label.meal.toUpperCase() : '';
   const bodyText = label.ounces ? `${trimmedContents} — ${label.ounces} oz` : trimmedContents;
 
   const leftX = mm(MARGIN_X_MM);
   const rightX = PAGE_WIDTH_PT - mm(MARGIN_X_MM);
   const ops: string[] = ['0 g'];
 
-  // Name & Date only label (diapers, wipes, bags, cubby items)
-  if (isNameDateOnly) {
+  // Name only or Name & Date only label (diapers, wipes, bags, clothes, cubbies)
+  if (isNameOnlyOrDate) {
+    if (!showDate) {
+      const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 15, 9.0, measureHelveticaBold);
+      const nameW = measureHelveticaBold(nameText, nameSize);
+      // Vertically center uppercase cap height (~0.72em) on the 29mm sticker
+      const yPt = (PAGE_HEIGHT_PT - nameSize * 0.72) / 2;
+      ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, yPt, nameText));
+      return ops.join('\n') + '\n';
+    }
+
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 13, 8.5, measureHelveticaBold);
     const dateSize = 9.5;
     const nameW = measureHelveticaBold(nameText, nameSize);
@@ -251,13 +261,17 @@ function buildPageStream(
 
   if (layout === 'split-header') {
     const dateSize = 8.5;
-    const dateWidth = measureCourierBold(dateText, dateSize);
-    const maxNameWidth = Math.max(mm(20), CONTENT_WIDTH_PT - dateWidth - mm(3));
+    const dateWidth = showDate ? measureCourierBold(dateText, dateSize) : 0;
+    const maxNameWidth = showDate
+      ? Math.max(mm(20), CONTENT_WIDTH_PT - dateWidth - mm(3))
+      : CONTENT_WIDTH_PT;
     const nameSize = fitFontSize(nameText, maxNameWidth, 10.5, 7.5, measureHelveticaBold);
 
-    // Header row: Name (left) + Date (right)
+    // Header row: Name (left) + optional Date (right)
     ops.push(drawText('F1', nameSize, leftX, mm(20.6), nameText));
-    ops.push(drawText('F2', dateSize, rightX - dateWidth, mm(20.8), dateText));
+    if (showDate && dateText) {
+      ops.push(drawText('F2', dateSize, rightX - dateWidth, mm(20.8), dateText));
+    }
 
     // Subtle divider line
     ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
@@ -281,35 +295,37 @@ function buildPageStream(
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 8;
 
-    ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
-    ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
-    ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
+    ops.push(drawText('F1', nameSize, leftX, showDate ? mm(21.6) : mm(20.6), nameText));
+    if (showDate && dateText) {
+      ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
+    }
+    ops.push(drawHorizontalLine(leftX, rightX, showDate ? mm(16.2) : mm(18.4), 0.45));
 
     let maxBodyWidth = CONTENT_WIDTH_PT;
     if (mealText) {
-      const pill = buildMealPillOps(rightX, mm(10.3), mealText, 6.8);
+      const pill = buildMealPillOps(rightX, showDate ? mm(10.3) : mm(11.3), mealText, 6.8);
       ops.push(...pill.ops);
       maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
 
     const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.0);
     if (lines.length === 1) {
-      ops.push(drawText('F1', fontSizePt, leftX, mm(8.8), lines[0]));
+      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(8.8) : mm(9.8), lines[0]));
     } else {
-      ops.push(drawText('F1', fontSizePt, leftX, mm(11.4), lines[0]));
-      ops.push(drawText('F1', fontSizePt, leftX, mm(7.0), lines[1]));
+      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(11.4) : mm(12.6), lines[0]));
+      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(7.0) : mm(8.0), lines[1]));
     }
   } else {
-    // Centered layout: compact black meal pill inline next to date so layout stays symmetric
+    // Centered layout: compact black meal pill inline next to optional date
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 7.5;
 
     const nameW = measureHelveticaBold(nameText, nameSize);
-    const dateW = measureCourierBold(dateText, dateSize);
+    const dateW = showDate ? measureCourierBold(dateText, dateSize) : 0;
 
     ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
 
-    if (mealText) {
+    if (mealText && showDate && dateText) {
       const pillW = measureHelveticaBold(mealText, 6.2) + mm(3.6);
       const gap = mm(1.8);
       const totalSubW = pillW + gap + dateW;
@@ -317,7 +333,12 @@ function buildPageStream(
       const pill = buildMealPillOps(startX + pillW, mm(18.6), mealText, 6.2);
       ops.push(...pill.ops);
       ops.push(drawText('F2', dateSize, startX + pillW + gap, mm(17.7), dateText));
-    } else {
+    } else if (mealText) {
+      const pillW = measureHelveticaBold(mealText, 6.2) + mm(3.6);
+      const startX = (PAGE_WIDTH_PT - pillW) / 2;
+      const pill = buildMealPillOps(startX + pillW, mm(18.6), mealText, 6.2);
+      ops.push(...pill.ops);
+    } else if (showDate && dateText) {
       ops.push(drawText('F2', dateSize, (PAGE_WIDTH_PT - dateW) / 2, mm(17.7), dateText));
     }
 
