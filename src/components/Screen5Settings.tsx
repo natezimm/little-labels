@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Child, DateFormat, LabelLayout } from '../types';
+import { Child, DateFormat, LabelLayout, MealPlacement } from '../types';
 import { formatLabelDate } from '../utils/date';
 import {
   ArrowLeft,
@@ -17,6 +17,8 @@ interface Screen5SettingsProps {
   onChangeDateFormat: (fmt: DateFormat) => void;
   labelLayout: LabelLayout;
   onChangeLabelLayout: (layout: LabelLayout) => void;
+  mealPlacement: MealPlacement;
+  onChangeMealPlacement: (placement: MealPlacement) => void;
   selectedDateISO: string;
   onBack: () => void;
 }
@@ -60,6 +62,24 @@ const LABEL_LAYOUTS: { id: LabelLayout; title: string; subtitle: string }[] = [
   },
 ];
 
+const MEAL_PLACEMENTS: { id: MealPlacement; title: string; subtitle: string }[] = [
+  {
+    id: 'bottom-right',
+    title: 'Bottom Right Pill',
+    subtitle: 'Solid black pill next to the food name',
+  },
+  {
+    id: 'above-food',
+    title: 'Above Food',
+    subtitle: 'Small uppercase tag stacked right above the food',
+  },
+  {
+    id: 'header-date',
+    title: 'Header (Next to Date)',
+    subtitle: 'Compact badge beside the date, full width for food',
+  },
+];
+
 export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
   childrenList,
   onUpdateChildren,
@@ -67,6 +87,8 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
   onChangeDateFormat,
   labelLayout,
   onChangeLabelLayout,
+  mealPlacement,
+  onChangeMealPlacement,
   selectedDateISO,
   onBack,
 }) => {
@@ -323,6 +345,48 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
                       )}
                     </div>
                     <div className="text-xs text-neutral-400 mt-0.5">{lay.subtitle}</div>
+                  </div>
+
+                  {isSelected && (
+                    <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Meal Tag Position Section */}
+        <section>
+          <div className="mb-2 px-1">
+            <h2 className="text-xs font-medium text-neutral-400 uppercase tracking-wider">
+              Meal Tag Position
+            </h2>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
+            {MEAL_PLACEMENTS.map((opt) => {
+              const isSelected = mealPlacement === opt.id;
+
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeMealPlacement(opt.id)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-neutral-50/70 transition-colors"
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
+                      <span>{opt.title}</span>
+                      {opt.id === 'bottom-right' && (
+                        <span className="text-[10px] font-bold bg-neutral-100 text-neutral-600 px-1.5 py-0.2 rounded">
+                          Recommended
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-neutral-400 mt-0.5">{opt.subtitle}</div>
                   </div>
 
                   {isSelected && (

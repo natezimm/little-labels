@@ -1,4 +1,4 @@
-import { Child, DateFormat, FavoriteItem, LabelItem, LabelLayout } from '../types';
+import { Child, DateFormat, FavoriteItem, LabelItem, LabelLayout, MealPlacement } from '../types';
 import { DEFAULT_CHILDREN, DEFAULT_FAVORITES, DEFAULT_LABELS } from './mockData';
 
 const STORAGE_KEYS = {
@@ -8,6 +8,7 @@ const STORAGE_KEYS = {
   ACTIVE_CHILD: 'little_labels_active_child_v2',
   DATE_FORMAT: 'little_labels_date_format_v2',
   LABEL_LAYOUT: 'little_labels_layout_v2',
+  MEAL_PLACEMENT: 'little_labels_meal_placement_v1',
 };
 
 const LEGACY_CHILDREN_KEY = 'little_labels_children';
@@ -82,6 +83,7 @@ export const storage = {
             childId: f.childId || fallbackChildId,
             title: f.title,
             defaultOunces: typeof f.defaultOunces === 'number' ? f.defaultOunces : null,
+            defaultMeal: f.defaultMeal ?? null,
           }));
         }
       }
@@ -176,4 +178,23 @@ export const storage = {
     }
   },
 
+  getMealPlacement: (): MealPlacement => {
+    try {
+      const p = localStorage.getItem(STORAGE_KEYS.MEAL_PLACEMENT) as MealPlacement | null;
+      if (p && ['bottom-right', 'above-food', 'header-date'].includes(p)) {
+        return p;
+      }
+    } catch {
+      // ignore
+    }
+    return 'bottom-right';
+  },
+
+  saveMealPlacement: (placement: MealPlacement): void => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.MEAL_PLACEMENT, placement);
+    } catch (e) {
+      console.warn('Failed to save meal placement', e);
+    }
+  },
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ScreenId, Child, LabelItem, FavoriteItem, DateFormat, LabelLayout, MealType } from './types';
+import { ScreenId, Child, LabelItem, FavoriteItem, DateFormat, LabelLayout, MealPlacement, MealType } from './types';
 import { storage } from './data/storage';
 import { formatLabelDate, getTomorrowISO } from './utils/date';
 import { DailyLabelsScreen } from './components/DailyLabelsScreen';
@@ -23,6 +23,7 @@ export const App: React.FC = () => {
   const [selectedDateISO, setSelectedDateISO] = useState<string>(() => getTomorrowISO());
   const [dateFormat, setDateFormat] = useState<DateFormat>(() => storage.getDateFormat());
   const [labelLayout, setLabelLayout] = useState<LabelLayout>(() => storage.getLabelLayout());
+  const [mealPlacement, setMealPlacement] = useState<MealPlacement>(() => storage.getMealPlacement());
 
   // Labels & Favorites (both scoped per child)
   const [labels, setLabels] = useState<LabelItem[]>(() => storage.getLabels());
@@ -58,6 +59,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     storage.saveLabelLayout(labelLayout);
   }, [labelLayout]);
+
+  useEffect(() => {
+    storage.saveMealPlacement(mealPlacement);
+  }, [mealPlacement]);
 
 
   // Formatted date string for labels and previews
@@ -235,6 +240,7 @@ export const App: React.FC = () => {
           activeChildAvatar={activeChild.avatarLetter}
           formattedDate={formattedDate}
           labelLayout={labelLayout}
+          mealPlacement={mealPlacement}
         />
       );
     }
@@ -248,6 +254,8 @@ export const App: React.FC = () => {
           onChangeDateFormat={setDateFormat}
           labelLayout={labelLayout}
           onChangeLabelLayout={setLabelLayout}
+          mealPlacement={mealPlacement}
+          onChangeMealPlacement={setMealPlacement}
           selectedDateISO={selectedDateISO}
           onBack={() => setScreen('daily')}
         />

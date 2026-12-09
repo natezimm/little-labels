@@ -1,11 +1,12 @@
 import React from 'react';
-import { LabelItem, LabelLayout } from '../types';
+import { LabelItem, LabelLayout, MealPlacement } from '../types';
 
 interface ThermalLabelProps {
   label: LabelItem;
   childFullName: string;
   formattedDate: string;
   layout?: LabelLayout;
+  mealPlacement?: MealPlacement;
   scale?: number;
 }
 
@@ -14,6 +15,7 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
   childFullName,
   formattedDate,
   layout = 'split-header',
+  mealPlacement = 'bottom-right',
   scale = 1,
 }) => {
   // Brother DK-1209 & 62mm continuous rolls: 2.4" × 1.1" (62mm × 29mm)
@@ -23,6 +25,24 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
   const isNameOnlyOrDate = trimmedContents.length === 0;
   const showDate = label.includeDate !== false;
   const mealText = !isNameOnlyOrDate && label.meal ? label.meal : null;
+
+  const pillBadge = mealText ? (
+    <span className="shrink-0 bg-black text-white text-[9.5px] print:text-[6.8pt] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full leading-tight">
+      {mealText}
+    </span>
+  ) : null;
+
+  const compactPillBadge = mealText ? (
+    <span className="shrink-0 bg-black text-white text-[8.5px] print:text-[6.2pt] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none">
+      {mealText}
+    </span>
+  ) : null;
+
+  const aboveFoodTag = mealText ? (
+    <span className="text-[10px] print:text-[7.2pt] font-bold uppercase tracking-wider text-neutral-600 print:text-black leading-none mb-0.5">
+      {mealText}
+    </span>
+  ) : null;
 
   return (
     <div
@@ -54,85 +74,111 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
         </div>
       ) : (
         <>
-          {/* Layout 1: Split Header (Date on Right, bottom-right inverted meal pill) */}
+          {/* Layout 1: Split Header */}
           {layout === 'split-header' && (
             <>
-              <div className="border-b border-black/15 print:border-black/40 pb-1.5 print:pb-1 flex items-baseline justify-between gap-2">
+              <div className="border-b border-black/15 print:border-black/40 pb-1.5 print:pb-1 flex items-center justify-between gap-2">
                 <span className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                   {childFullName || 'FIRST LAST'}
                 </span>
-                {showDate && (
-                  <span className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black shrink-0 font-mono">
-                    {formattedDate}
-                  </span>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {mealPlacement === 'header-date' && compactPillBadge}
+                  {showDate && (
+                    <span className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black font-mono">
+                      {formattedDate}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="pt-1 print:pt-[3mm] my-auto flex items-center justify-between gap-2">
-                <p className="min-w-0 font-bold text-[16px] print:text-[12pt] leading-tight text-black line-clamp-2 break-words">
-                  {trimmedContents}
-                  {label.ounces ? (
-                    <span className="font-semibold text-neutral-900 print:text-black">
-                      {' '}
-                      — {label.ounces} oz
-                    </span>
-                  ) : null}
-                </p>
-                {mealText && (
-                  <span className="shrink-0 bg-black text-white text-[9.5px] print:text-[6.8pt] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full leading-tight">
-                    {mealText}
-                  </span>
-                )}
-              </div>
+              {mealPlacement === 'above-food' && mealText ? (
+                <div className="pt-1 print:pt-[2mm] my-auto flex flex-col justify-center">
+                  {aboveFoodTag}
+                  <p className="min-w-0 font-bold text-[16px] print:text-[12pt] leading-tight text-black line-clamp-2 break-words">
+                    {trimmedContents}
+                    {label.ounces ? (
+                      <span className="font-semibold text-neutral-900 print:text-black">
+                        {' '}
+                        — {label.ounces} oz
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+              ) : (
+                <div className="pt-1 print:pt-[3mm] my-auto flex items-center justify-between gap-2">
+                  <p className="min-w-0 font-bold text-[16px] print:text-[12pt] leading-tight text-black line-clamp-2 break-words">
+                    {trimmedContents}
+                    {label.ounces ? (
+                      <span className="font-semibold text-neutral-900 print:text-black">
+                        {' '}
+                        — {label.ounces} oz
+                      </span>
+                    ) : null}
+                  </p>
+                  {mealPlacement === 'bottom-right' && pillBadge}
+                </div>
+              )}
             </>
           )}
 
-          {/* Layout 2: Stacked (Date under Name, bottom-right inverted meal pill) */}
+          {/* Layout 2: Stacked (Date under Name) */}
           {layout === 'stacked' && (
             <>
               <div className="border-b border-black/15 print:border-black/40 pb-1.5 print:pb-1">
                 <div className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                   {childFullName || 'FIRST LAST'}
                 </div>
-                {showDate && (
-                  <div className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black mt-0.5 leading-none">
-                    {formattedDate}
+                {(showDate || (mealPlacement === 'header-date' && mealText)) && (
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    {showDate && (
+                      <span className="text-[12px] print:text-[8.5pt] font-semibold text-neutral-700 print:text-black leading-none font-mono">
+                        {formattedDate}
+                      </span>
+                    )}
+                    {mealPlacement === 'header-date' && compactPillBadge}
                   </div>
                 )}
               </div>
 
-              <div className="pt-1 print:pt-[2mm] my-auto flex items-center justify-between gap-2">
-                <p className="min-w-0 font-bold text-[16px] print:text-[11.5pt] leading-tight text-black line-clamp-2 break-words">
-                  {trimmedContents}
-                  {label.ounces ? (
-                    <span className="font-semibold text-neutral-900 print:text-black">
-                      {' '}
-                      — {label.ounces} oz
-                    </span>
-                  ) : null}
-                </p>
-                {mealText && (
-                  <span className="shrink-0 bg-black text-white text-[9.5px] print:text-[6.8pt] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full leading-tight">
-                    {mealText}
-                  </span>
-                )}
-              </div>
+              {mealPlacement === 'above-food' && mealText ? (
+                <div className="pt-1 print:pt-[1.5mm] my-auto flex flex-col justify-center">
+                  {aboveFoodTag}
+                  <p className="min-w-0 font-bold text-[16px] print:text-[11.5pt] leading-tight text-black line-clamp-2 break-words">
+                    {trimmedContents}
+                    {label.ounces ? (
+                      <span className="font-semibold text-neutral-900 print:text-black">
+                        {' '}
+                        — {label.ounces} oz
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+              ) : (
+                <div className="pt-1 print:pt-[2mm] my-auto flex items-center justify-between gap-2">
+                  <p className="min-w-0 font-bold text-[16px] print:text-[11.5pt] leading-tight text-black line-clamp-2 break-words">
+                    {trimmedContents}
+                    {label.ounces ? (
+                      <span className="font-semibold text-neutral-900 print:text-black">
+                        {' '}
+                        — {label.ounces} oz
+                      </span>
+                    ) : null}
+                  </p>
+                  {mealPlacement === 'bottom-right' && pillBadge}
+                </div>
+              )}
             </>
           )}
 
-          {/* Layout 3: Centered (compact black meal pill inline with date) */}
+          {/* Layout 3: Centered */}
           {layout === 'centered' && (
             <div className="my-auto print:pt-[1.5mm] text-center space-y-1 print:space-y-1">
               <div className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
                 {childFullName || 'FIRST LAST'}
               </div>
-              {(mealText || showDate) && (
+              {(showDate || (mealPlacement === 'header-date' && mealText)) && (
                 <div className="flex items-center justify-center gap-1.5">
-                  {mealText && (
-                    <span className="bg-black text-white text-[8.5px] print:text-[6.2pt] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full leading-none">
-                      {mealText}
-                    </span>
-                  )}
+                  {mealPlacement === 'header-date' && compactPillBadge}
                   {showDate && (
                     <span className="text-[11px] print:text-[8pt] font-semibold text-neutral-600 print:text-black font-mono">
                       {formattedDate}
@@ -141,15 +187,29 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 </div>
               )}
               <div className="pt-1 print:pt-[2mm] border-t border-black/10 print:border-black/30">
-                <p className="font-bold text-[15px] print:text-[11pt] leading-tight text-black line-clamp-2 break-words">
-                  {trimmedContents}
-                  {label.ounces ? (
-                    <span className="font-semibold text-neutral-900 print:text-black">
-                      {' '}
-                      — {label.ounces} oz
-                    </span>
-                  ) : null}
-                </p>
+                {mealPlacement === 'above-food' && mealText && (
+                  <div className="text-[9.5px] print:text-[7pt] font-bold uppercase tracking-wider text-neutral-600 print:text-black leading-none mb-0.5">
+                    {mealText}
+                  </div>
+                )}
+                <div
+                  className={
+                    mealPlacement === 'bottom-right' && mealText
+                      ? 'flex items-center justify-between gap-2 text-left'
+                      : ''
+                  }
+                >
+                  <p className="min-w-0 font-bold text-[15px] print:text-[11pt] leading-tight text-black line-clamp-2 break-words">
+                    {trimmedContents}
+                    {label.ounces ? (
+                      <span className="font-semibold text-neutral-900 print:text-black">
+                        {' '}
+                        — {label.ounces} oz
+                      </span>
+                    ) : null}
+                  </p>
+                  {mealPlacement === 'bottom-right' && pillBadge}
+                </div>
               </div>
             </div>
           )}

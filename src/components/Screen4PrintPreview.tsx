@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { LabelItem, LabelLayout } from '../types';
+import { LabelItem, LabelLayout, MealPlacement } from '../types';
 import { ThermalLabel } from './ThermalLabel';
 import { printLabelsAsPdf } from '../utils/labelPdf';
 import { ArrowLeft, Printer, CheckCircle, AlertCircle, Check } from 'lucide-react';
@@ -13,6 +13,7 @@ interface Screen4PrintPreviewProps {
   activeChildAvatar: string;
   formattedDate: string;
   labelLayout: LabelLayout;
+  mealPlacement: MealPlacement;
 }
 
 export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
@@ -24,6 +25,7 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
   activeChildAvatar,
   formattedDate,
   labelLayout,
+  mealPlacement,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>(() => labels.map((l) => l.id));
   const [printBanner, setPrintBanner] = useState<string | null>(null);
@@ -65,7 +67,8 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
       selectedLabels,
       activeChildFullName,
       formattedDate,
-      labelLayout
+      labelLayout,
+      mealPlacement
     );
 
     if (result === 'cancelled') return;
@@ -170,6 +173,7 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
                   childFullName={activeChildFullName}
                   formattedDate={formattedDate}
                   layout={labelLayout}
+                  mealPlacement={mealPlacement}
                 />
 
                 {/* Selection Indicator Badge */}
@@ -203,6 +207,7 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
               childFullName={activeChildFullName}
               formattedDate={formattedDate}
               layout={labelLayout}
+              mealPlacement={mealPlacement}
             />
           </div>
         ))}

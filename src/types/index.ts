@@ -8,6 +8,8 @@ export type DateFormat =
 
 export type LabelLayout = 'split-header' | 'stacked' | 'centered';
 
+export type MealPlacement = 'bottom-right' | 'above-food' | 'header-date';
+
 export type MealType = 'Breakfast' | 'Lunch' | 'Snack';
 
 export interface LabelItem {

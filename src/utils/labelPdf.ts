@@ -1,4 +1,4 @@
-import { LabelItem, LabelLayout } from '../types';
+import { LabelItem, LabelLayout, MealPlacement } from '../types';
 
 const MM_TO_PT = 72 / 25.4;
 
@@ -224,7 +224,8 @@ function buildPageStream(
   label: LabelItem,
   childFullName: string,
   formattedDate: string,
-  layout: LabelLayout
+  layout: LabelLayout,
+  mealPlacement: MealPlacement = 'bottom-right'
 ): string {
   const nameText = (childFullName || 'FIRST LAST').toUpperCase();
   const showDate = label.includeDate !== false;
@@ -262,10 +263,19 @@ function buildPageStream(
   if (layout === 'split-header') {
     const dateSize = 8.5;
     const dateWidth = showDate ? measureCourierBold(dateText, dateSize) : 0;
-    const maxNameWidth = showDate
-      ? Math.max(mm(20), CONTENT_WIDTH_PT - dateWidth - mm(3))
+    let rightHeaderUsed = dateWidth;
+
+    if (mealText && mealPlacement === 'header-date') {
+      const pillRightX = showDate && dateText ? rightX - dateWidth - mm(1.8) : rightX;
+      const pill = buildMealPillOps(pillRightX, mm(21.7), mealText, 6.0);
+      ops.push(...pill.ops);
+      rightHeaderUsed = (showDate && dateText ? dateWidth + mm(1.8) : 0) + pill.widthPt;
+    }
+
+    const maxNameWidth = rightHeaderUsed > 0
+      ? Math.max(mm(16), CONTENT_WIDTH_PT - rightHeaderUsed - mm(2.5))
       : CONTENT_WIDTH_PT;
-    const nameSize = fitFontSize(nameText, maxNameWidth, 10.5, 7.5, measureHelveticaBold);
+    const nameSize = fitFontSize(nameText, maxNameWidth, 10.5, 7.0, measureHelveticaBold);
 
     // Header row: Name (left) + optional Date (right)
     ops.push(drawText('F1', nameSize, leftX, mm(20.6), nameText));
@@ -276,47 +286,79 @@ function buildPageStream(
     // Subtle divider line
     ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
 
-    // Optional inverted black meal pill on bottom-right
-    let maxBodyWidth = CONTENT_WIDTH_PT;
-    if (mealText) {
-      const pill = buildMealPillOps(rightX, mm(11.3), mealText, 6.8);
-      ops.push(...pill.ops);
-      maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
-    }
-
-    const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.5);
-    if (lines.length === 1) {
-      ops.push(drawText('F1', fontSizePt, leftX, mm(9.8), lines[0]));
+    if (mealText && mealPlacement === 'above-food') {
+      ops.push('0.25 g');
+      ops.push(drawText('F1', 7.2, leftX, mm(14.0), mealText));
+      ops.push('0 g');
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 12.0, 9.8);
+      if (lines.length === 1) {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(7.8), lines[0]));
+      } else {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(10.0), lines[0]));
+        ops.push(drawText('F1', fontSizePt, leftX, mm(5.9), lines[1]));
+      }
     } else {
-      ops.push(drawText('F1', fontSizePt, leftX, mm(12.6), lines[0]));
-      ops.push(drawText('F1', fontSizePt, leftX, mm(8.0), lines[1]));
+      let maxBodyWidth = CONTENT_WIDTH_PT;
+      if (mealText && mealPlacement === 'bottom-right') {
+        const pill = buildMealPillOps(rightX, mm(11.3), mealText, 6.8);
+        ops.push(...pill.ops);
+        maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
+      }
+
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.5);
+      if (lines.length === 1) {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(9.8), lines[0]));
+      } else {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(12.6), lines[0]));
+        ops.push(drawText('F1', fontSizePt, leftX, mm(8.0), lines[1]));
+      }
     }
   } else if (layout === 'stacked') {
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 8;
+    const hasSubHeader = (showDate && !!dateText) || (!!mealText && mealPlacement === 'header-date');
 
-    ops.push(drawText('F1', nameSize, leftX, showDate ? mm(21.6) : mm(20.6), nameText));
+    ops.push(drawText('F1', nameSize, leftX, hasSubHeader ? mm(21.6) : mm(20.6), nameText));
     if (showDate && dateText) {
       ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
     }
-    ops.push(drawHorizontalLine(leftX, rightX, showDate ? mm(16.2) : mm(18.4), 0.45));
-
-    let maxBodyWidth = CONTENT_WIDTH_PT;
-    if (mealText) {
-      const pill = buildMealPillOps(rightX, showDate ? mm(10.3) : mm(11.3), mealText, 6.8);
+    if (mealText && mealPlacement === 'header-date') {
+      const pillW = measureHelveticaBold(mealText, 6.0) + mm(3.6);
+      const pillLeftX = showDate && dateText ? leftX + measureCourierBold(dateText, dateSize) + mm(2.0) : leftX;
+      const pill = buildMealPillOps(pillLeftX + pillW, mm(18.7), mealText, 6.0);
       ops.push(...pill.ops);
-      maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
+    ops.push(drawHorizontalLine(leftX, rightX, hasSubHeader ? mm(16.2) : mm(18.4), 0.45));
 
-    const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.0);
-    if (lines.length === 1) {
-      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(8.8) : mm(9.8), lines[0]));
+    if (mealText && mealPlacement === 'above-food') {
+      ops.push('0.25 g');
+      ops.push(drawText('F1', 7.0, leftX, hasSubHeader ? mm(12.4) : mm(14.0), mealText));
+      ops.push('0 g');
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 11.5, 9.5);
+      if (lines.length === 1) {
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(6.9) : mm(7.8), lines[0]));
+      } else {
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(9.0) : mm(10.0), lines[0]));
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(5.3) : mm(5.9), lines[1]));
+      }
     } else {
-      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(11.4) : mm(12.6), lines[0]));
-      ops.push(drawText('F1', fontSizePt, leftX, showDate ? mm(7.0) : mm(8.0), lines[1]));
+      let maxBodyWidth = CONTENT_WIDTH_PT;
+      if (mealText && mealPlacement === 'bottom-right') {
+        const pill = buildMealPillOps(rightX, hasSubHeader ? mm(10.3) : mm(11.3), mealText, 6.8);
+        ops.push(...pill.ops);
+        maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
+      }
+
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.0);
+      if (lines.length === 1) {
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(8.8) : mm(9.8), lines[0]));
+      } else {
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(11.4) : mm(12.6), lines[0]));
+        ops.push(drawText('F1', fontSizePt, leftX, hasSubHeader ? mm(7.0) : mm(8.0), lines[1]));
+      }
     }
   } else {
-    // Centered layout: compact black meal pill inline next to optional date
+    // Centered layout
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 7.5;
 
@@ -325,7 +367,7 @@ function buildPageStream(
 
     ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
 
-    if (mealText && showDate && dateText) {
+    if (mealText && mealPlacement === 'header-date' && showDate && dateText) {
       const pillW = measureHelveticaBold(mealText, 6.2) + mm(3.6);
       const gap = mm(1.8);
       const totalSubW = pillW + gap + dateW;
@@ -333,7 +375,7 @@ function buildPageStream(
       const pill = buildMealPillOps(startX + pillW, mm(18.6), mealText, 6.2);
       ops.push(...pill.ops);
       ops.push(drawText('F2', dateSize, startX + pillW + gap, mm(17.7), dateText));
-    } else if (mealText) {
+    } else if (mealText && mealPlacement === 'header-date') {
       const pillW = measureHelveticaBold(mealText, 6.2) + mm(3.6);
       const startX = (PAGE_WIDTH_PT - pillW) / 2;
       const pill = buildMealPillOps(startX + pillW, mm(18.6), mealText, 6.2);
@@ -344,15 +386,43 @@ function buildPageStream(
 
     ops.push(drawHorizontalLine(mm(9), PAGE_WIDTH_PT - mm(9), mm(15.8), 0.55));
 
-    const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 12, 10.0);
-    if (lines.length === 1) {
-      const w = measureHelveticaBold(lines[0], fontSizePt);
-      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w) / 2, mm(8.4), lines[0]));
+    if (mealText && mealPlacement === 'above-food') {
+      const mealW = measureHelveticaBold(mealText, 7.0);
+      ops.push('0.25 g');
+      ops.push(drawText('F1', 7.0, (PAGE_WIDTH_PT - mealW) / 2, mm(12.2), mealText));
+      ops.push('0 g');
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 11.5, 9.5);
+      if (lines.length === 1) {
+        const w = measureHelveticaBold(lines[0], fontSizePt);
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w) / 2, mm(6.8), lines[0]));
+      } else {
+        const w1 = measureHelveticaBold(lines[0], fontSizePt);
+        const w2 = measureHelveticaBold(lines[1], fontSizePt);
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w1) / 2, mm(8.8), lines[0]));
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w2) / 2, mm(5.2), lines[1]));
+      }
+    } else if (mealText && mealPlacement === 'bottom-right') {
+      const pill = buildMealPillOps(rightX, mm(9.8), mealText, 6.6);
+      ops.push(...pill.ops);
+      const maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.0, 10.0);
+      if (lines.length === 1) {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(8.4), lines[0]));
+      } else {
+        ops.push(drawText('F1', fontSizePt, leftX, mm(11.0), lines[0]));
+        ops.push(drawText('F1', fontSizePt, leftX, mm(6.8), lines[1]));
+      }
     } else {
-      const w1 = measureHelveticaBold(lines[0], fontSizePt);
-      const w2 = measureHelveticaBold(lines[1], fontSizePt);
-      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w1) / 2, mm(11.0), lines[0]));
-      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w2) / 2, mm(6.8), lines[1]));
+      const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 12, 10.0);
+      if (lines.length === 1) {
+        const w = measureHelveticaBold(lines[0], fontSizePt);
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w) / 2, mm(8.4), lines[0]));
+      } else {
+        const w1 = measureHelveticaBold(lines[0], fontSizePt);
+        const w2 = measureHelveticaBold(lines[1], fontSizePt);
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w1) / 2, mm(11.0), lines[0]));
+        ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w2) / 2, mm(6.8), lines[1]));
+      }
     }
   }
 
@@ -367,7 +437,8 @@ export function buildLabelsPdfBlob(
   labels: LabelItem[],
   childFullName: string,
   formattedDate: string,
-  layout: LabelLayout
+  layout: LabelLayout,
+  mealPlacement: MealPlacement = 'bottom-right'
 ): Blob {
   const encoder = new TextEncoder();
   const objects: string[] = [];
@@ -398,7 +469,7 @@ export function buildLabelsPdfBlob(
   for (let i = 0; i < labels.length; i++) {
     const pageId = firstPageObjId + i * 2;
     const contentId = pageId + 1;
-    const stream = buildPageStream(labels[i], childFullName, formattedDate, layout);
+    const stream = buildPageStream(labels[i], childFullName, formattedDate, layout, mealPlacement);
     const streamBytes = encoder.encode(stream).length;
 
     objects.push(
@@ -469,9 +540,10 @@ export async function printLabelsAsPdf(
   labels: LabelItem[],
   childFullName: string,
   formattedDate: string,
-  layout: LabelLayout
+  layout: LabelLayout,
+  mealPlacement: MealPlacement = 'bottom-right'
 ): Promise<'shared' | 'printed' | 'opened' | 'cancelled'> {
-  const pdfBlob = buildLabelsPdfBlob(labels, childFullName, formattedDate, layout);
+  const pdfBlob = buildLabelsPdfBlob(labels, childFullName, formattedDate, layout, mealPlacement);
   const safeDate = formattedDate.replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '');
   const filename = `little-labels${safeDate ? `-${safeDate}` : ''}.pdf`;
 
