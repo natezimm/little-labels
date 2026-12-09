@@ -40,8 +40,8 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
             </span>
           </div>
 
-          <div className="pt-1 my-auto flex items-baseline justify-between gap-2">
-            <p className="font-bold text-[17px] print:text-[12pt] leading-snug text-black truncate">
+          <div className="pt-1 print:pt-[4mm] my-auto flex items-baseline justify-between gap-2">
+            <p className="font-bold text-[17px] print:text-[12.5pt] leading-snug text-black truncate">
               {label.contents}
               {label.ounces ? (
                 <span className="font-semibold text-neutral-900 print:text-black"> — {label.ounces} oz</span>
@@ -63,8 +63,8 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
             </div>
           </div>
 
-          <div className="pt-1 my-auto flex items-baseline justify-between gap-2">
-            <p className="font-bold text-[17px] print:text-[12pt] leading-snug text-black truncate">
+          <div className="pt-1 print:pt-[3mm] my-auto flex items-baseline justify-between gap-2">
+            <p className="font-bold text-[17px] print:text-[12.5pt] leading-snug text-black truncate">
               {label.contents}
               {label.ounces ? (
                 <span className="font-semibold text-neutral-900 print:text-black"> — {label.ounces} oz</span>
@@ -76,15 +76,15 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
 
       {/* Layout 3: Centered */}
       {layout === 'centered' && (
-        <div className="my-auto text-center space-y-1 print:space-y-0.5">
+        <div className="my-auto print:pt-[1.5mm] text-center space-y-1 print:space-y-1">
           <div className="font-extrabold text-[15px] print:text-[10.5pt] tracking-wide uppercase leading-tight text-black truncate">
             {childFullName || 'FIRST LAST'}
           </div>
           <div className="text-[11px] print:text-[8pt] font-semibold text-neutral-600 print:text-black">
             {formattedDate}
           </div>
-          <div className="pt-1 print:pt-0.5 border-t border-black/10 print:border-black/30">
-            <p className="font-bold text-[16px] print:text-[11.5pt] leading-snug text-black truncate">
+          <div className="pt-1 print:pt-[2mm] border-t border-black/10 print:border-black/30">
+            <p className="font-bold text-[16px] print:text-[12pt] leading-snug text-black truncate">
               {label.contents}
               {label.ounces ? (
                 <span className="font-semibold text-neutral-900 print:text-black"> — {label.ounces} oz</span>
