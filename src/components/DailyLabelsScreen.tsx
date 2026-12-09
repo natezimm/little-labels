@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef } from 'react';
 import { Child, LabelItem, FavoriteItem } from '../types';
 import {
   Plus,
@@ -66,9 +66,7 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
   const isToday = selectedDateISO === todayISO;
   const isTomorrow = selectedDateISO === tomorrowISO;
 
-  // Separate labels into Bottles (items with ounces) and Food (items without ounces)
-  const bottles = useMemo(() => labels.filter((l) => typeof l.ounces === 'number' && l.ounces > 0), [labels]);
-  const foods = useMemo(() => labels.filter((l) => !(typeof l.ounces === 'number' && l.ounces > 0)), [labels]);
+
 
   // Soft pastel styles based on child's accent color
   const isPink =
@@ -421,42 +419,22 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           </div>
         </section>
 
-        {/* Section 1: Bottles & Drinks (Items with Ounces) */}
-        {bottles.length > 0 && (
+        {/* Unified Labels List */}
+        {labels.length > 0 && (
           <section>
             <div className="flex justify-between items-baseline mb-2">
               <div className="flex items-center gap-2">
                 <h2 className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
-                  Bottles & Drinks
+                  Labels
                 </h2>
                 <span className="text-[11px] text-neutral-400 font-medium">
-                  ({bottles.length})
+                  ({labels.length})
                 </span>
               </div>
             </div>
 
             <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
-              {bottles.map(renderLabelRow)}
-            </div>
-          </section>
-        )}
-
-        {/* Section 2: Food & Snacks (Items without Ounces) */}
-        {foods.length > 0 && (
-          <section>
-            <div className="flex justify-between items-baseline mb-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
-                  Food & Snacks
-                </h2>
-                <span className="text-[11px] text-neutral-400 font-medium">
-                  ({foods.length})
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
-              {foods.map(renderLabelRow)}
+              {labels.map(renderLabelRow)}
             </div>
           </section>
         )}
