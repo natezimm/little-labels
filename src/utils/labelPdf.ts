@@ -125,6 +125,50 @@ function drawHorizontalLine(x1Pt: number, x2Pt: number, yPt: number, gray = 0.45
   return `q ${fmt(gray)} G 0.5 w ${fmt(x1Pt)} ${fmt(yPt)} m ${fmt(x2Pt)} ${fmt(yPt)} l S Q`;
 }
 
+/**
+ * Draws a solid black rounded pill with centered white bold uppercase text.
+ * Returns the pill width in points so callers can reserve horizontal space.
+ */
+function buildMealPillOps(
+  rightXPt: number,
+  centerYPt: number,
+  mealText: string,
+  fontSizePt = 6.8
+): { ops: string[]; widthPt: number } {
+  const textW = measureHelveticaBold(mealText, fontSizePt);
+  const padX = mm(1.8);
+  const pillW = textW + padX * 2;
+  const pillH = mm(4.2);
+  const x = rightXPt - pillW;
+  const y = centerYPt - pillH / 2;
+  const r = Math.min(pillH / 2, mm(1.4));
+  const k = r * 0.5523; // cubic Bezier quarter-circle constant
+
+  // Rounded rectangle path filled solid black
+  const path = [
+    'q 0 g',
+    `${fmt(x + r)} ${fmt(y)} m`,
+    `${fmt(x + pillW - r)} ${fmt(y)} l`,
+    `${fmt(x + pillW - r + k)} ${fmt(y)} ${fmt(x + pillW)} ${fmt(y + r - k)} ${fmt(x + pillW)} ${fmt(y + r)} c`,
+    `${fmt(x + pillW)} ${fmt(y + pillH - r)} l`,
+    `${fmt(x + pillW)} ${fmt(y + pillH - r + k)} ${fmt(x + pillW - r + k)} ${fmt(y + pillH)} ${fmt(x + pillW - r)} ${fmt(y + pillH)} c`,
+    `${fmt(x + r)} ${fmt(y + pillH)} l`,
+    `${fmt(x + r - k)} ${fmt(y + pillH)} ${fmt(x)} ${fmt(y + pillH - r + k)} ${fmt(x)} ${fmt(y + pillH - r)} c`,
+    `${fmt(x)} ${fmt(y + r)} l`,
+    `${fmt(x)} ${fmt(y + r - k)} ${fmt(x + r - k)} ${fmt(y)} ${fmt(x + r)} ${fmt(y)} c`,
+    'f Q',
+  ].join(' ');
+
+  // White bold text centered vertically inside the pill (Helvetica-Bold cap height ~0.72em)
+  const textX = x + padX;
+  const textY = y + (pillH - fontSizePt * 0.72) / 2;
+
+  return {
+    ops: [path, 'q 1 g', drawText('F1', fontSizePt, textX, textY, mealText), 'Q'],
+    widthPt: pillW,
+  };
+}
+
 function buildPageStream(
   label: LabelItem,
   childFullName: string,
@@ -167,49 +211,57 @@ function buildPageStream(
     // Subtle divider line
     ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
 
+    // Food row stays vertically centered; optional inverted black meal pill on bottom-right
+    let maxBodyWidth = CONTENT_WIDTH_PT;
     if (mealText) {
-      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
-      ops.push('0.25 g');
-      ops.push(drawText('F1', 7.5, leftX, mm(13.8), mealText));
-      ops.push('0 g');
-      ops.push(drawText('F1', bodySize, leftX, mm(7.8), bodyText));
-    } else {
-      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
-      ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
+      const pill = buildMealPillOps(rightX, mm(11.3), mealText, 6.8);
+      ops.push(...pill.ops);
+      maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
+
+    const bodySize = fitFontSize(bodyText, maxBodyWidth, 12.5, 8.0, measureHelveticaBold);
+    ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
   } else if (layout === 'stacked') {
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 8;
 
+    ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
+    ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
+    ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
+
+    let maxBodyWidth = CONTENT_WIDTH_PT;
     if (mealText) {
-      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 11.5, 8.5, measureHelveticaBold);
-      ops.push(drawText('F1', nameSize, leftX, mm(22.0), nameText));
-      ops.push(drawText('F2', dateSize, leftX, mm(18.5), dateText));
-      ops.push(drawHorizontalLine(leftX, rightX, mm(16.9), 0.45));
-      ops.push('0.25 g');
-      ops.push(drawText('F1', 7, leftX, mm(12.6), mealText));
-      ops.push('0 g');
-      ops.push(drawText('F1', bodySize, leftX, mm(7.0), bodyText));
-    } else {
-      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
-      ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
-      ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
-      ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
-      ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
+      const pill = buildMealPillOps(rightX, mm(10.3), mealText, 6.8);
+      ops.push(...pill.ops);
+      maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
+
+    const bodySize = fitFontSize(bodyText, maxBodyWidth, 12.5, 8.0, measureHelveticaBold);
+    ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
   } else {
-    // Centered layout
+    // Centered layout: compact black meal pill inline next to date so layout stays symmetric
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
-    const subText = mealText ? `${mealText} • ${dateText}` : dateText;
-    const subSize = fitFontSize(subText, CONTENT_WIDTH_PT, 7.5, 6.5, measureCourierBold);
+    const dateSize = 7.5;
     const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
 
     const nameW = measureHelveticaBold(nameText, nameSize);
-    const subW = measureCourierBold(subText, subSize);
+    const dateW = measureCourierBold(dateText, dateSize);
     const bodyW = measureHelveticaBold(bodyText, bodySize);
 
     ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
-    ops.push(drawText('F2', subSize, (PAGE_WIDTH_PT - subW) / 2, mm(17.7), subText));
+
+    if (mealText) {
+      const pillW = measureHelveticaBold(mealText, 6.2) + mm(3.6);
+      const gap = mm(1.8);
+      const totalSubW = pillW + gap + dateW;
+      const startX = (PAGE_WIDTH_PT - totalSubW) / 2;
+      const pill = buildMealPillOps(startX + pillW, mm(18.6), mealText, 6.2);
+      ops.push(...pill.ops);
+      ops.push(drawText('F2', dateSize, startX + pillW + gap, mm(17.7), dateText));
+    } else {
+      ops.push(drawText('F2', dateSize, (PAGE_WIDTH_PT - dateW) / 2, mm(17.7), dateText));
+    }
+
     ops.push(drawHorizontalLine(mm(9), PAGE_WIDTH_PT - mm(9), mm(15.8), 0.55));
     ops.push(drawText('F1', bodySize, (PAGE_WIDTH_PT - bodyW) / 2, mm(8.4), bodyText));
   }
