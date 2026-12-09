@@ -42,7 +42,7 @@
   html,
   body,
   #root {
-    width: 62mm !important;
+    width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
@@ -55,18 +55,22 @@
 
   .thermal-label-sheet {
     display: block !important;
-    width: 62mm !important;
+    width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  /* Sized slightly inside 62mm x 29mm so iOS Safari AirPrint never overflows onto a blank second page */
+  /* Brother QL-810W AirPrint printable area on 62mm x 29mm is ~56mm x 23mm after hardware margins.
+     Using 100% width + auto height (capped safely under 22mm) prevents WebKit/iOS from ever
+     spilling a label onto a blank second page. */
   .thermal-label-sheet .thermal-label-card {
-    width: 60mm !important;
-    height: 27.5mm !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 21mm !important;
     box-sizing: border-box !important;
-    margin: 0 auto !important;
-    padding: 2mm 3mm !important;
+    margin: 0 !important;
+    padding: 1.5mm 2mm !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
