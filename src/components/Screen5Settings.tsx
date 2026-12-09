@@ -6,6 +6,7 @@ import {
   Check,
   Edit2,
   Plus,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
 
@@ -408,7 +409,7 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
                 >
                   <div>
                     <div className="text-sm font-semibold text-neutral-900">{p.label}</div>
-                    <div className="text-xs text-neutral-400">{p.desc} · 2.1" × 1.1"</div>
+                    <div className="text-xs text-neutral-400">{p.desc} · 2.4" × 1.1"</div>
                   </div>
                   {isSelected && (
                     <div className="w-5 h-5 rounded-full bg-neutral-900 text-white flex items-center justify-center shrink-0">
@@ -419,6 +420,26 @@ export const Screen5Settings: React.FC<Screen5SettingsProps> = ({
               );
             })}
           </div>
+        </section>
+
+        {/* App Refresh (bypasses GitHub Pages cache on iOS Home Screen app) */}
+        <section className="pb-4">
+          <button
+            type="button"
+            onClick={() => {
+              const baseUrl = `${window.location.origin}${window.location.pathname}`;
+              window.location.replace(`${baseUrl}?v=${Date.now()}`);
+            }}
+            className="w-full px-4 py-3 bg-white rounded-2xl border border-neutral-200/80 shadow-2xs flex items-center justify-between text-left hover:bg-neutral-50/70 active:scale-[0.99] transition-all"
+          >
+            <div>
+              <div className="text-sm font-semibold text-neutral-900">Refresh App</div>
+              <div className="text-xs text-neutral-400">
+                Pull latest updates without losing your saved labels
+              </div>
+            </div>
+            <RefreshCw className="w-4 h-4 text-neutral-400 shrink-0" />
+          </button>
         </section>
       </div>
     </div>
