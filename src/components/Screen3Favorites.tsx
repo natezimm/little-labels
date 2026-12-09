@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Child, FavoriteItem } from '../types';
+import { Child, FavoriteItem, MealType } from '../types';
 import { Search, Plus, Check, ArrowLeft, Trash2, Minus } from 'lucide-react';
 
 interface Screen3FavoritesProps {
@@ -12,6 +12,13 @@ interface Screen3FavoritesProps {
   onRemoveFavorite: (id: string) => void;
   onBack: () => void;
 }
+
+const MEAL_OPTIONS: Array<{ label: string; value: MealType | null }> = [
+  { label: 'None', value: null },
+  { label: 'Breakfast', value: 'Breakfast' },
+  { label: 'Lunch', value: 'Lunch' },
+  { label: 'Snack', value: 'Snack' },
+];
 
 export const Screen3Favorites: React.FC<Screen3FavoritesProps> = ({
   favorites,
@@ -29,6 +36,7 @@ export const Screen3Favorites: React.FC<Screen3FavoritesProps> = ({
   // New favorite form state
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [newMeal, setNewMeal] = useState<MealType | null>(null);
   const [includeOunces, setIncludeOunces] = useState(false);
   const [newOunces, setNewOunces] = useState(6);
 
@@ -50,9 +58,11 @@ export const Screen3Favorites: React.FC<Screen3FavoritesProps> = ({
       childId: activeChild.id,
       title: newTitle.trim(),
       defaultOunces: includeOunces ? newOunces : null,
+      defaultMeal: newMeal,
     });
 
     setNewTitle('');
+    setNewMeal(null);
     setIncludeOunces(false);
     setShowAddForm(false);
   };
@@ -145,6 +155,27 @@ export const Screen3Favorites: React.FC<Screen3FavoritesProps> = ({
               autoFocus
             />
 
+            {/* Optional Default Meal */}
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-neutral-500">Default Meal (optional)</span>
+              <div className="grid grid-cols-4 bg-neutral-100 p-0.5 rounded-xl text-xs gap-0.5">
+                {MEAL_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setNewMeal(opt.value)}
+                    className={`py-1 rounded-lg font-medium transition-all ${
+                      newMeal === opt.value
+                        ? 'bg-white text-neutral-900 shadow-2xs font-semibold'
+                        : 'text-neutral-500 hover:text-neutral-800'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="flex items-center justify-between pt-1">
               <label className="flex items-center gap-2 text-xs text-neutral-600 cursor-pointer">
                 <input
@@ -213,12 +244,17 @@ export const Screen3Favorites: React.FC<Screen3FavoritesProps> = ({
                 key={fav.id}
                 className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-neutral-50/50 transition-colors"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 flex items-center flex-wrap gap-1.5">
                   <span className="text-sm font-semibold text-neutral-900">
                     {fav.title}
                   </span>
+                  {fav.defaultMeal && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-500">
+                      {fav.defaultMeal}
+                    </span>
+                  )}
                   {fav.defaultOunces ? (
-                    <span className="text-xs text-neutral-400 ml-2">
+                    <span className="text-xs text-neutral-400">
                       {fav.defaultOunces} oz
                     </span>
                   ) : null}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ScreenId, Child, LabelItem, FavoriteItem, DateFormat, LabelLayout } from './types';
+import { ScreenId, Child, LabelItem, FavoriteItem, DateFormat, LabelLayout, MealType } from './types';
 import { storage } from './data/storage';
 import { formatLabelDate, getTomorrowISO } from './utils/date';
 import { DailyLabelsScreen } from './components/DailyLabelsScreen';
@@ -108,6 +108,18 @@ export const App: React.FC = () => {
       childId: activeChild.id,
       contents: fav.title,
       ounces: fav.defaultOunces ?? null,
+      meal: fav.defaultMeal ?? null,
+    };
+    setLabels((prev) => [...prev, newItem]);
+  };
+
+  const handleAddNameDateOnly = () => {
+    const newItem: LabelItem = {
+      id: `l-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      childId: activeChild.id,
+      contents: '',
+      ounces: null,
+      meal: null,
     };
     setLabels((prev) => [...prev, newItem]);
   };
@@ -135,12 +147,17 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleSaveLabel = (data: { contents: string; ounces: number | null; copies: number }) => {
+  const handleSaveLabel = (data: {
+    contents: string;
+    ounces: number | null;
+    meal: MealType | null;
+    copies: number;
+  }) => {
     if (editingLabel) {
       setLabels((prev) =>
         prev.map((l) =>
           l.id === editingLabel.id
-            ? { ...l, contents: data.contents, ounces: data.ounces }
+            ? { ...l, contents: data.contents, ounces: data.ounces, meal: data.meal }
             : l
         )
       );
@@ -151,6 +168,7 @@ export const App: React.FC = () => {
         childId: activeChild.id,
         contents: data.contents,
         ounces: data.ounces,
+        meal: data.meal,
       }));
       setLabels((prev) => [...prev, ...newItems]);
     }
@@ -219,6 +237,7 @@ export const App: React.FC = () => {
         allLabelsCountByChild={allLabelsCountByChild}
         favorites={activeChildFavorites}
         onAddFromFavorite={handleAddFromFavorite}
+        onAddNameDateOnly={handleAddNameDateOnly}
         onDuplicateLabel={handleDuplicateLabel}
         onRemoveLabel={handleRemoveLabel}
         onUpdateOunces={handleUpdateOunces}

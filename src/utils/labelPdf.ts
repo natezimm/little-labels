@@ -133,18 +133,32 @@ function buildPageStream(
 ): string {
   const nameText = (childFullName || 'FIRST LAST').toUpperCase();
   const dateText = formattedDate || '';
-  const bodyText = label.ounces ? `${label.contents} — ${label.ounces} oz` : label.contents;
+  const trimmedContents = label.contents.trim();
+  const isNameDateOnly = trimmedContents.length === 0;
+  const mealText = !isNameDateOnly && label.meal ? label.meal.toUpperCase() : '';
+  const bodyText = label.ounces ? `${trimmedContents} — ${label.ounces} oz` : trimmedContents;
 
   const leftX = mm(MARGIN_X_MM);
   const rightX = PAGE_WIDTH_PT - mm(MARGIN_X_MM);
   const ops: string[] = ['0 g'];
+
+  // Name & Date only label (diapers, wipes, bags, cubby items)
+  if (isNameDateOnly) {
+    const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 13, 8.5, measureHelveticaBold);
+    const dateSize = 9.5;
+    const nameW = measureHelveticaBold(nameText, nameSize);
+    const dateW = measureCourierBold(dateText, dateSize);
+
+    ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(15.8), nameText));
+    ops.push(drawText('F2', dateSize, (PAGE_WIDTH_PT - dateW) / 2, mm(9.6), dateText));
+    return ops.join('\n') + '\n';
+  }
 
   if (layout === 'split-header') {
     const dateSize = 8.5;
     const dateWidth = measureCourierBold(dateText, dateSize);
     const maxNameWidth = Math.max(mm(20), CONTENT_WIDTH_PT - dateWidth - mm(3));
     const nameSize = fitFontSize(nameText, maxNameWidth, 10.5, 7.5, measureHelveticaBold);
-    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
 
     // Header row: Name (left) + Date (right)
     ops.push(drawText('F1', nameSize, leftX, mm(20.6), nameText));
@@ -153,29 +167,49 @@ function buildPageStream(
     // Subtle divider line
     ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
 
-    // Vertically centered food & ounces text in lower area (4.5mm .. 18.4mm)
-    ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
+    if (mealText) {
+      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
+      ops.push('0.25 g');
+      ops.push(drawText('F1', 7.5, leftX, mm(13.8), mealText));
+      ops.push('0 g');
+      ops.push(drawText('F1', bodySize, leftX, mm(7.8), bodyText));
+    } else {
+      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
+      ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
+    }
   } else if (layout === 'stacked') {
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 8;
-    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
 
-    ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
-    ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
-    ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
-    ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
+    if (mealText) {
+      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 11.5, 8.5, measureHelveticaBold);
+      ops.push(drawText('F1', nameSize, leftX, mm(22.0), nameText));
+      ops.push(drawText('F2', dateSize, leftX, mm(18.5), dateText));
+      ops.push(drawHorizontalLine(leftX, rightX, mm(16.9), 0.45));
+      ops.push('0.25 g');
+      ops.push(drawText('F1', 7, leftX, mm(12.6), mealText));
+      ops.push('0 g');
+      ops.push(drawText('F1', bodySize, leftX, mm(7.0), bodyText));
+    } else {
+      const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
+      ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
+      ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
+      ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
+      ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
+    }
   } else {
     // Centered layout
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
-    const dateSize = 7.5;
+    const subText = mealText ? `${mealText} • ${dateText}` : dateText;
+    const subSize = fitFontSize(subText, CONTENT_WIDTH_PT, 7.5, 6.5, measureCourierBold);
     const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
 
     const nameW = measureHelveticaBold(nameText, nameSize);
-    const dateW = measureCourierBold(dateText, dateSize);
+    const subW = measureCourierBold(subText, subSize);
     const bodyW = measureHelveticaBold(bodyText, bodySize);
 
     ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
-    ops.push(drawText('F2', dateSize, (PAGE_WIDTH_PT - dateW) / 2, mm(17.7), dateText));
+    ops.push(drawText('F2', subSize, (PAGE_WIDTH_PT - subW) / 2, mm(17.7), subText));
     ops.push(drawHorizontalLine(mm(9), PAGE_WIDTH_PT - mm(9), mm(15.8), 0.55));
     ops.push(drawText('F1', bodySize, (PAGE_WIDTH_PT - bodyW) / 2, mm(8.4), bodyText));
   }

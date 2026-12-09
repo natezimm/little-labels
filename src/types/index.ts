@@ -8,11 +8,14 @@ export type DateFormat =
 
 export type LabelLayout = 'split-header' | 'stacked' | 'centered';
 
+export type MealType = 'Breakfast' | 'Lunch' | 'Snack';
+
 export interface LabelItem {
   id: string;
   childId: string;
   contents: string;
   ounces?: number | null;
+  meal?: MealType | null;
 }
 
 export interface Child {
@@ -29,6 +32,7 @@ export interface FavoriteItem {
   childId: string;
   title: string;
   defaultOunces?: number | null;
+  defaultMeal?: MealType | null;
 }
 
 export type ScreenId = 'daily' | 'favorites' | 'preview' | 'settings';

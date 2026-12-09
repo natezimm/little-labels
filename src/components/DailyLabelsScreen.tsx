@@ -30,6 +30,7 @@ interface DailyLabelsScreenProps {
   allLabelsCountByChild: Record<string, number>;
   favorites: FavoriteItem[];
   onAddFromFavorite: (fav: FavoriteItem) => void;
+  onAddNameDateOnly: () => void;
   onDuplicateLabel: (id: string) => void;
   onRemoveLabel: (id: string) => void;
   onUpdateOunces: (id: string, nextOunces: number | null) => void;
@@ -51,6 +52,7 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
   allLabelsCountByChild,
   favorites,
   onAddFromFavorite,
+  onAddNameDateOnly,
   onDuplicateLabel,
   onRemoveLabel,
   onUpdateOunces,
@@ -101,21 +103,33 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
 
   const renderLabelRow = (item: LabelItem) => {
     const hasOunces = typeof item.ounces === 'number' && item.ounces > 0;
+    const isNameDateOnly = item.contents.trim().length === 0;
 
     return (
       <div
         key={item.id}
         className="px-3.5 py-2.5 flex items-center justify-between hover:bg-neutral-50/60 transition-colors gap-2"
       >
-        {/* Item Title */}
+        {/* Item Title & Optional Meal Badge */}
         <button
           type="button"
           onClick={() => onOpenEditModal(item)}
-          className="min-w-0 flex-1 text-left py-0.5 focus:outline-hidden"
+          className="min-w-0 flex-1 text-left py-0.5 focus:outline-hidden flex items-center gap-2"
         >
-          <div className="text-[14px] font-semibold text-neutral-900 leading-snug truncate">
-            {item.contents}
-          </div>
+          <span
+            className={`text-[14px] leading-snug truncate ${
+              isNameDateOnly
+                ? 'font-medium text-neutral-500 italic'
+                : 'font-semibold text-neutral-900'
+            }`}
+          >
+            {isNameDateOnly ? 'Name & Date only' : item.contents}
+          </span>
+          {!isNameDateOnly && item.meal && (
+            <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600 border border-neutral-200/70">
+              {item.meal}
+            </span>
+          )}
         </button>
 
         {/* Right Controls: 1 oz Stepper (for bottles), Duplicate Icon, Delete Icon */}
@@ -399,6 +413,11 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
                   style={{ color: activeChild.color }}
                 />
                 <span>{fav.title}</span>
+                {fav.defaultMeal && (
+                  <span className="text-[11px] text-neutral-400 font-normal">
+                    {fav.defaultMeal}
+                  </span>
+                )}
                 {fav.defaultOunces ? (
                   <span className="text-xs text-neutral-400 font-normal">
                     {fav.defaultOunces} oz
@@ -406,6 +425,20 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
                 ) : null}
               </button>
             ))}
+
+            {/* Built-in 1-tap Name & Date only sticker (diapers, wipes, bags) */}
+            <button
+              type="button"
+              onClick={onAddNameDateOnly}
+              className="px-3 py-1.5 rounded-xl bg-white/70 border border-dashed border-neutral-300 hover:border-neutral-400 hover:bg-white text-[13px] font-medium text-neutral-600 shadow-2xs flex items-center gap-1.5 active:scale-95 transition-all"
+              title="Add a Name & Date only label (diapers, wipes, bags)"
+            >
+              <Plus
+                className="w-3.5 h-3.5"
+                style={{ color: activeChild.color }}
+              />
+              <span>Name & Date</span>
+            </button>
 
             {favorites.length === 0 && (
               <button
