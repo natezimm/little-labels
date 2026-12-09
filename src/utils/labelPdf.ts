@@ -169,6 +169,57 @@ function buildMealPillOps(
   };
 }
 
+/**
+ * Fits text onto 1 line if it fits at singleLinePt; otherwise splits at word boundaries
+ * into 2 balanced lines at twoLinePt (scaling down if needed so both lines fit maxWidthPt).
+ */
+function layoutFoodLines(
+  text: string,
+  maxWidthPt: number,
+  singleLinePt: number,
+  twoLinePt: number,
+  minPt = 7.8
+): { lines: string[]; fontSizePt: number } {
+  const clean = normalizeText(text);
+  if (measureHelveticaBold(clean, singleLinePt) <= maxWidthPt) {
+    return { lines: [clean], fontSizePt: singleLinePt };
+  }
+
+  const words = clean.split(' ').filter(Boolean);
+  if (words.length <= 1) {
+    return {
+      lines: [clean],
+      fontSizePt: fitFontSize(clean, maxWidthPt, singleLinePt, minPt, measureHelveticaBold),
+    };
+  }
+
+  // Pick the word split that minimizes the wider of the two lines
+  let bestLine1 = words[0];
+  let bestLine2 = words.slice(1).join(' ');
+  let bestMaxW = Infinity;
+
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(' ');
+    const l2 = words.slice(i).join(' ');
+    const maxW = Math.max(
+      measureHelveticaBold(l1, twoLinePt),
+      measureHelveticaBold(l2, twoLinePt)
+    );
+    if (maxW < bestMaxW) {
+      bestMaxW = maxW;
+      bestLine1 = l1;
+      bestLine2 = l2;
+    }
+  }
+
+  let finalSize = twoLinePt;
+  if (bestMaxW > maxWidthPt && bestMaxW > 0) {
+    finalSize = Math.max(minPt, twoLinePt * (maxWidthPt / bestMaxW));
+  }
+
+  return { lines: [bestLine1, bestLine2], fontSizePt: finalSize };
+}
+
 function buildPageStream(
   label: LabelItem,
   childFullName: string,
@@ -211,7 +262,7 @@ function buildPageStream(
     // Subtle divider line
     ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
 
-    // Food row stays vertically centered; optional inverted black meal pill on bottom-right
+    // Optional inverted black meal pill on bottom-right
     let maxBodyWidth = CONTENT_WIDTH_PT;
     if (mealText) {
       const pill = buildMealPillOps(rightX, mm(11.3), mealText, 6.8);
@@ -219,8 +270,13 @@ function buildPageStream(
       maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
 
-    const bodySize = fitFontSize(bodyText, maxBodyWidth, 12.5, 8.0, measureHelveticaBold);
-    ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
+    const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.5);
+    if (lines.length === 1) {
+      ops.push(drawText('F1', fontSizePt, leftX, mm(9.8), lines[0]));
+    } else {
+      ops.push(drawText('F1', fontSizePt, leftX, mm(12.6), lines[0]));
+      ops.push(drawText('F1', fontSizePt, leftX, mm(8.0), lines[1]));
+    }
   } else if (layout === 'stacked') {
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 8;
@@ -236,17 +292,20 @@ function buildPageStream(
       maxBodyWidth = Math.max(mm(18), CONTENT_WIDTH_PT - pill.widthPt - mm(2.5));
     }
 
-    const bodySize = fitFontSize(bodyText, maxBodyWidth, 12.5, 8.0, measureHelveticaBold);
-    ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
+    const { lines, fontSizePt } = layoutFoodLines(bodyText, maxBodyWidth, 12.5, 10.0);
+    if (lines.length === 1) {
+      ops.push(drawText('F1', fontSizePt, leftX, mm(8.8), lines[0]));
+    } else {
+      ops.push(drawText('F1', fontSizePt, leftX, mm(11.4), lines[0]));
+      ops.push(drawText('F1', fontSizePt, leftX, mm(7.0), lines[1]));
+    }
   } else {
     // Centered layout: compact black meal pill inline next to date so layout stays symmetric
     const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
     const dateSize = 7.5;
-    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
 
     const nameW = measureHelveticaBold(nameText, nameSize);
     const dateW = measureCourierBold(dateText, dateSize);
-    const bodyW = measureHelveticaBold(bodyText, bodySize);
 
     ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
 
@@ -263,7 +322,17 @@ function buildPageStream(
     }
 
     ops.push(drawHorizontalLine(mm(9), PAGE_WIDTH_PT - mm(9), mm(15.8), 0.55));
-    ops.push(drawText('F1', bodySize, (PAGE_WIDTH_PT - bodyW) / 2, mm(8.4), bodyText));
+
+    const { lines, fontSizePt } = layoutFoodLines(bodyText, CONTENT_WIDTH_PT, 12, 10.0);
+    if (lines.length === 1) {
+      const w = measureHelveticaBold(lines[0], fontSizePt);
+      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w) / 2, mm(8.4), lines[0]));
+    } else {
+      const w1 = measureHelveticaBold(lines[0], fontSizePt);
+      const w2 = measureHelveticaBold(lines[1], fontSizePt);
+      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w1) / 2, mm(11.0), lines[0]));
+      ops.push(drawText('F1', fontSizePt, (PAGE_WIDTH_PT - w2) / 2, mm(6.8), lines[1]));
+    }
   }
 
   return ops.join('\n') + '\n';

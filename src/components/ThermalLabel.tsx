@@ -55,8 +55,8 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 </span>
               </div>
 
-              <div className="pt-1 print:pt-[4mm] my-auto flex items-center justify-between gap-2">
-                <p className="min-w-0 font-bold text-[17px] print:text-[12.5pt] leading-snug text-black truncate">
+              <div className="pt-1 print:pt-[3mm] my-auto flex items-center justify-between gap-2">
+                <p className="min-w-0 font-bold text-[16px] print:text-[12pt] leading-tight text-black line-clamp-2 break-words">
                   {trimmedContents}
                   {label.ounces ? (
                     <span className="font-semibold text-neutral-900 print:text-black">
@@ -86,8 +86,8 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 </div>
               </div>
 
-              <div className="pt-1 print:pt-[3mm] my-auto flex items-center justify-between gap-2">
-                <p className="min-w-0 font-bold text-[17px] print:text-[12.5pt] leading-snug text-black truncate">
+              <div className="pt-1 print:pt-[2mm] my-auto flex items-center justify-between gap-2">
+                <p className="min-w-0 font-bold text-[16px] print:text-[11.5pt] leading-tight text-black line-clamp-2 break-words">
                   {trimmedContents}
                   {label.ounces ? (
                     <span className="font-semibold text-neutral-900 print:text-black">
@@ -122,7 +122,7 @@ export const ThermalLabel: React.FC<ThermalLabelProps> = ({
                 </span>
               </div>
               <div className="pt-1 print:pt-[2mm] border-t border-black/10 print:border-black/30">
-                <p className="font-bold text-[16px] print:text-[12pt] leading-snug text-black truncate">
+                <p className="font-bold text-[15px] print:text-[11pt] leading-tight text-black line-clamp-2 break-words">
                   {trimmedContents}
                   {label.ounces ? (
                     <span className="font-semibold text-neutral-900 print:text-black">
