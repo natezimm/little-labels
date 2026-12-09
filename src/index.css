@@ -42,6 +42,7 @@
   html,
   body,
   #root {
+    display: block !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
@@ -60,14 +61,25 @@
     padding: 0 !important;
   }
 
-  /* Brother QL-810W AirPrint printable area on 62mm x 29mm is ~56mm x 23mm after hardware margins.
-     Using 100% width + auto height (capped safely under 22mm) prevents WebKit/iOS from ever
-     spilling a label onto a blank second page. */
+  /* Pure block pagination (no flex, no break-inside: avoid, no overflow: hidden)
+     to avoid iOS Safari / WebKit's blank-page bug on small thermal label pages */
+  .thermal-label-page {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .thermal-label-page + .thermal-label-page {
+    break-before: page;
+    page-break-before: always;
+  }
+
   .thermal-label-sheet .thermal-label-card {
+    display: block !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
-    max-height: 21mm !important;
     box-sizing: border-box !important;
     margin: 0 !important;
     padding: 1.5mm 2mm !important;
@@ -76,18 +88,6 @@
     box-shadow: none !important;
     background: #ffffff !important;
     color: #000000 !important;
-    overflow: hidden !important;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .thermal-label-sheet .thermal-label-card:not(:last-child) {
-    break-after: page;
-    page-break-after: always;
-  }
-
-  .thermal-label-sheet .thermal-label-card:last-child {
-    break-after: auto;
-    page-break-after: auto;
+    overflow: visible !important;
   }
 }

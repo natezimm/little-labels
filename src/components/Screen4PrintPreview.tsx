@@ -187,13 +187,14 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
       {/* Dedicated Print-Only Sheet (Renders ONLY Selected Labels, 1 Per Page) */}
       <div className="hidden print:block thermal-label-sheet">
         {selectedLabels.map((item) => (
-          <ThermalLabel
-            key={item.id}
-            label={item}
-            childFullName={activeChildFullName}
-            formattedDate={formattedDate}
-            layout={labelLayout}
-          />
+          <div key={item.id} className="thermal-label-page">
+            <ThermalLabel
+              label={item}
+              childFullName={activeChildFullName}
+              formattedDate={formattedDate}
+              layout={labelLayout}
+            />
+          </div>
         ))}
       </div>
 
