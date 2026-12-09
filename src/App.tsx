@@ -245,8 +245,8 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#EFEEEC] flex justify-center text-neutral-900 font-sans antialiased selection:bg-sky-500 selection:text-white">
-      <div className="w-full max-w-md min-h-screen bg-[#F7F7F5] flex flex-col sm:shadow-sm sm:border-x sm:border-neutral-200/80 relative">
+    <div className="min-h-screen print:min-h-0 bg-[#EFEEEC] print:bg-white flex print:block justify-center text-neutral-900 font-sans antialiased selection:bg-sky-500 selection:text-white">
+      <div className="w-full max-w-md print:max-w-none min-h-screen print:min-h-0 bg-[#F7F7F5] print:bg-white flex print:block flex-col sm:shadow-sm print:shadow-none sm:border-x print:border-0 sm:border-neutral-200/80 relative">
         {renderActiveScreen()}
       </div>
 

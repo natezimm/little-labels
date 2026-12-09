@@ -31,3 +31,51 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* 1:1 Brother QL AirPrint / Browser Print Styles (62mm x 29mm / 2.4" x 1.1") */
+@page {
+  size: 62mm 29mm;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    width: 62mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .thermal-label-sheet {
+    display: block !important;
+    width: 62mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .thermal-label-card {
+    width: 62mm !important;
+    height: 29mm !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 2.5mm 3.5mm !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: hidden !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .thermal-label-card:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
