@@ -1,0 +1,364 @@
+import { LabelItem, LabelLayout } from '../types';
+
+const MM_TO_PT = 72 / 25.4;
+
+// Brother DK-1209 die-cut label: 62mm x 29mm (2.4" x 1.1") in Landscape
+const PAGE_WIDTH_MM = 62;
+const PAGE_HEIGHT_MM = 29;
+const PAGE_WIDTH_PT = PAGE_WIDTH_MM * MM_TO_PT;   // 175.75 pt
+const PAGE_HEIGHT_PT = PAGE_HEIGHT_MM * MM_TO_PT; // 82.20 pt
+
+const MARGIN_X_MM = 5;
+const CONTENT_WIDTH_PT = (PAGE_WIDTH_MM - MARGIN_X_MM * 2) * MM_TO_PT; // 52mm
+
+// Standard Adobe AFM glyph widths (in 1/1000 em) for Helvetica-Bold, ASCII 32..126
+const HELVETICA_BOLD_WIDTHS: number[] = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
+
+function mm(val: number): number {
+  return val * MM_TO_PT;
+}
+
+function fmt(num: number): string {
+  return Number(num.toFixed(2)).toString();
+}
+
+/**
+ * Normalize Unicode text to WinAnsi-safe characters for built-in PDF Type1 fonts.
+ */
+function normalizeText(input: string): string {
+  return input
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Encode a string into a PDF literal string using WinAnsiEncoding escapes.
+ */
+function encodePdfString(input: string): string {
+  const clean = normalizeText(input);
+  let out = '';
+  for (let i = 0; i < clean.length; i++) {
+    const code = clean.charCodeAt(i);
+    if (code === 0x5c) {
+      out += '\\\\';
+    } else if (code === 0x28) {
+      out += '\\(';
+    } else if (code === 0x29) {
+      out += '\\)';
+    } else if (code >= 0x20 && code <= 0x7e) {
+      out += clean[i];
+    } else if (code === 0x2014) {
+      // Em dash in WinAnsiEncoding (0x97 = octal 227)
+      out += '\\227';
+    } else if (code === 0x2013) {
+      // En dash in WinAnsiEncoding (0x96 = octal 226)
+      out += '\\226';
+    } else if (code === 0x2022) {
+      // Bullet in WinAnsiEncoding (0x95 = octal 225)
+      out += '\\225';
+    } else if (code >= 0xa0 && code <= 0xff) {
+      out += '\\' + code.toString(8).padStart(3, '0');
+    }
+    // Unsupported glyphs (e.g. emojis) are omitted cleanly
+  }
+  return out;
+}
+
+function measureHelveticaBold(text: string, fontSizePt: number): number {
+  const clean = normalizeText(text);
+  let units = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const code = clean.charCodeAt(i);
+    if (code >= 32 && code <= 126) {
+      units += HELVETICA_BOLD_WIDTHS[code - 32];
+    } else if (code === 0x2014) {
+      units += 1000;
+    } else if (code === 0x2013) {
+      units += 556;
+    } else if (code >= 0xa0 && code <= 0xff) {
+      units += 556;
+    }
+  }
+  return (units / 1000) * fontSizePt;
+}
+
+function measureCourierBold(text: string, fontSizePt: number): number {
+  const clean = normalizeText(text);
+  return clean.length * 0.6 * fontSizePt;
+}
+
+function fitFontSize(
+  text: string,
+  maxWidthPt: number,
+  preferredPt: number,
+  minPt: number,
+  measure: (t: string, size: number) => number
+): number {
+  const width = measure(text, preferredPt);
+  if (width <= maxWidthPt || width === 0) return preferredPt;
+  const scaled = preferredPt * (maxWidthPt / width);
+  return Math.max(minPt, scaled);
+}
+
+function drawText(
+  fontKey: 'F1' | 'F2',
+  fontSizePt: number,
+  xPt: number,
+  yPt: number,
+  text: string
+): string {
+  const encoded = encodePdfString(text);
+  return `BT /${fontKey} ${fmt(fontSizePt)} Tf 1 0 0 1 ${fmt(xPt)} ${fmt(yPt)} Tm (${encoded}) Tj ET`;
+}
+
+function drawHorizontalLine(x1Pt: number, x2Pt: number, yPt: number, gray = 0.45): string {
+  return `q ${fmt(gray)} G 0.5 w ${fmt(x1Pt)} ${fmt(yPt)} m ${fmt(x2Pt)} ${fmt(yPt)} l S Q`;
+}
+
+function buildPageStream(
+  label: LabelItem,
+  childFullName: string,
+  formattedDate: string,
+  layout: LabelLayout
+): string {
+  const nameText = (childFullName || 'FIRST LAST').toUpperCase();
+  const dateText = formattedDate || '';
+  const bodyText = label.ounces ? `${label.contents} — ${label.ounces} oz` : label.contents;
+
+  const leftX = mm(MARGIN_X_MM);
+  const rightX = PAGE_WIDTH_PT - mm(MARGIN_X_MM);
+  const ops: string[] = ['0 g'];
+
+  if (layout === 'split-header') {
+    const dateSize = 8.5;
+    const dateWidth = measureCourierBold(dateText, dateSize);
+    const maxNameWidth = Math.max(mm(20), CONTENT_WIDTH_PT - dateWidth - mm(3));
+    const nameSize = fitFontSize(nameText, maxNameWidth, 10.5, 7.5, measureHelveticaBold);
+    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
+
+    // Header row: Name (left) + Date (right)
+    ops.push(drawText('F1', nameSize, leftX, mm(20.6), nameText));
+    ops.push(drawText('F2', dateSize, rightX - dateWidth, mm(20.8), dateText));
+
+    // Subtle divider line
+    ops.push(drawHorizontalLine(leftX, rightX, mm(18.4), 0.45));
+
+    // Vertically centered food & ounces text in lower area (4.5mm .. 18.4mm)
+    ops.push(drawText('F1', bodySize, leftX, mm(9.8), bodyText));
+  } else if (layout === 'stacked') {
+    const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
+    const dateSize = 8;
+    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12.5, 8.5, measureHelveticaBold);
+
+    ops.push(drawText('F1', nameSize, leftX, mm(21.6), nameText));
+    ops.push(drawText('F2', dateSize, leftX, mm(17.9), dateText));
+    ops.push(drawHorizontalLine(leftX, rightX, mm(16.2), 0.45));
+    ops.push(drawText('F1', bodySize, leftX, mm(8.8), bodyText));
+  } else {
+    // Centered layout
+    const nameSize = fitFontSize(nameText, CONTENT_WIDTH_PT, 10, 7.5, measureHelveticaBold);
+    const dateSize = 7.5;
+    const bodySize = fitFontSize(bodyText, CONTENT_WIDTH_PT, 12, 8.5, measureHelveticaBold);
+
+    const nameW = measureHelveticaBold(nameText, nameSize);
+    const dateW = measureCourierBold(dateText, dateSize);
+    const bodyW = measureHelveticaBold(bodyText, bodySize);
+
+    ops.push(drawText('F1', nameSize, (PAGE_WIDTH_PT - nameW) / 2, mm(21.4), nameText));
+    ops.push(drawText('F2', dateSize, (PAGE_WIDTH_PT - dateW) / 2, mm(17.7), dateText));
+    ops.push(drawHorizontalLine(mm(9), PAGE_WIDTH_PT - mm(9), mm(15.8), 0.55));
+    ops.push(drawText('F1', bodySize, (PAGE_WIDTH_PT - bodyW) / 2, mm(8.4), bodyText));
+  }
+
+  return ops.join('\n') + '\n';
+}
+
+/**
+ * Generates a multi-page 62mm x 29mm (landscape) PDF Blob for the selected labels.
+ * One label per page with exact Brother DK-1209 dimensions.
+ */
+export function buildLabelsPdfBlob(
+  labels: LabelItem[],
+  childFullName: string,
+  formattedDate: string,
+  layout: LabelLayout
+): Blob {
+  const encoder = new TextEncoder();
+  const objects: string[] = [];
+
+  // Object 1: Catalog
+  // Object 2: Pages
+  // Object 3: Font F1 (Helvetica-Bold)
+  // Object 4: Font F2 (Courier-Bold)
+  // Objects 5..: alternating Page + Content stream for each label
+  const pageObjectIds: number[] = [];
+  const firstPageObjId = 5;
+
+  for (let i = 0; i < labels.length; i++) {
+    pageObjectIds.push(firstPageObjId + i * 2);
+  }
+
+  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+  objects.push(
+    `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${labels.length} >>`
+  );
+  objects.push(
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+  );
+  objects.push(
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>'
+  );
+
+  for (let i = 0; i < labels.length; i++) {
+    const pageId = firstPageObjId + i * 2;
+    const contentId = pageId + 1;
+    const stream = buildPageStream(labels[i], childFullName, formattedDate, layout);
+    const streamBytes = encoder.encode(stream).length;
+
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${fmt(PAGE_WIDTH_PT)} ${fmt(PAGE_HEIGHT_PT)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
+    );
+    objects.push(`<< /Length ${streamBytes} >>\nstream\n${stream}endstream`);
+  }
+
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [0];
+  let byteOffset = 0;
+
+  const pushStr = (str: string) => {
+    const bytes = encoder.encode(str);
+    chunks.push(bytes);
+    byteOffset += bytes.length;
+  };
+
+  pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(byteOffset);
+    pushStr(`${i + 1} 0 obj\n${objects[i]}\nendobj\n`);
+  }
+
+  const xrefOffset = byteOffset;
+  pushStr(`xref\n0 ${objects.length + 1}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i <= objects.length; i++) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
+  );
+
+  const totalLength = chunks.reduce((sum, c) => sum + c.length, 0);
+  const pdfBytes = new Uint8Array(totalLength);
+  let pos = 0;
+  for (const chunk of chunks) {
+    pdfBytes.set(chunk, pos);
+    pos += chunk.length;
+  }
+
+  return new Blob([pdfBytes], { type: 'application/pdf' });
+}
+
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isDesktopChrome(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return !isIOSDevice() && /Chrome\//.test(navigator.userAgent) && !/Edg\//.test(navigator.userAgent);
+}
+
+/**
+ * Generates a 62mm x 29mm PDF and hands it to the best native print flow for the current browser:
+ * - iOS (Safari & Chrome): opens the iOS Share Sheet so tapping Print launches AirPrint in Landscape 29x62mm
+ * - Desktop Chrome: prints directly via hidden iframe so the print dialog opens in 1 click
+ * - Desktop Safari / others: opens the PDF in a new tab ready for Cmd+P
+ */
+export async function printLabelsAsPdf(
+  labels: LabelItem[],
+  childFullName: string,
+  formattedDate: string,
+  layout: LabelLayout
+): Promise<'shared' | 'printed' | 'opened' | 'cancelled'> {
+  const pdfBlob = buildLabelsPdfBlob(labels, childFullName, formattedDate, layout);
+  const safeDate = formattedDate.replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '');
+  const filename = `little-labels${safeDate ? `-${safeDate}` : ''}.pdf`;
+
+  // iOS Safari & iOS Chrome: native Share Sheet -> Print -> AirPrint auto-picks Landscape 29 x 62 mm
+  if (isIOSDevice()) {
+    const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pdfFile] })) {
+      try {
+        await navigator.share({
+          files: [pdfFile],
+          title: 'Little Labels',
+        });
+        return 'shared';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return 'cancelled';
+        }
+        // Fall through to opening in a new tab if Share Sheet fails
+      }
+    }
+
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    window.open(blobUrl, '_blank');
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    return 'opened';
+  }
+
+  const blobUrl = URL.createObjectURL(pdfBlob);
+
+  // Desktop Chrome: direct 1-click print dialog via hidden iframe
+  if (isDesktopChrome()) {
+    const existing = document.getElementById('little-labels-pdf-frame');
+    if (existing) existing.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'little-labels-pdf-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.width = '1px';
+    iframe.style.height = '1px';
+    iframe.style.opacity = '0';
+    iframe.style.border = '0';
+    iframe.style.pointerEvents = 'none';
+    iframe.src = blobUrl;
+
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        window.open(blobUrl, '_blank');
+      }
+      setTimeout(() => {
+        iframe.remove();
+        URL.revokeObjectURL(blobUrl);
+      }, 60_000);
+    };
+
+    document.body.appendChild(iframe);
+    return 'printed';
+  }
+
+  // Desktop Safari / Firefox / Edge: open PDF in a new tab (sync inside click handler avoids popup blocker)
+  window.open(blobUrl, '_blank');
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  return 'opened';
+}

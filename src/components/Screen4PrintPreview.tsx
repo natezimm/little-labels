@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { LabelItem, LabelLayout } from '../types';
 import { ThermalLabel } from './ThermalLabel';
+import { printLabelsAsPdf } from '../utils/labelPdf';
 import { ArrowLeft, Printer, CheckCircle, AlertCircle, Check } from 'lucide-react';
 
 interface Screen4PrintPreviewProps {
@@ -25,7 +26,7 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
   labelLayout,
 }) => {
   const [selectedIds, setSelectedIds] = useState<string[]>(() => labels.map((l) => l.id));
-  const [printSuccess, setPrintSuccess] = useState(false);
+  const [printBanner, setPrintBanner] = useState<string | null>(null);
 
   // Keep selection synced if labels list changes
   useEffect(() => {
@@ -55,11 +56,29 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
     }
   };
 
-  const handlePrintSelected = () => {
+  const handlePrintSelected = async () => {
     if (selectedLabels.length === 0) return;
-    window.print();
-    setPrintSuccess(true);
-    setTimeout(() => setPrintSuccess(false), 3000);
+    const count = selectedLabels.length;
+    const noun = count === 1 ? 'label' : 'labels';
+
+    const result = await printLabelsAsPdf(
+      selectedLabels,
+      activeChildFullName,
+      formattedDate,
+      labelLayout
+    );
+
+    if (result === 'cancelled') return;
+
+    const message =
+      result === 'printed'
+        ? `Print dialog opened for ${count} ${noun}`
+        : result === 'opened'
+          ? `Opened 62×29mm PDF for ${count} ${noun}`
+          : `Ready to print ${count} ${noun} (62×29mm PDF)`;
+
+    setPrintBanner(message);
+    setTimeout(() => setPrintBanner(null), 3500);
   };
 
   const printButtonText =
@@ -92,13 +111,10 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
       </div>
 
       {/* Confirmation Banner */}
-      {printSuccess && (
+      {printBanner && (
         <div className="print:hidden bg-emerald-600 text-white px-4 py-2.5 flex items-center justify-center gap-2 text-xs font-semibold animate-in fade-in">
           <CheckCircle className="w-4 h-4" />
-          <span>
-            Print dialog opened for {selectedLabels.length}{' '}
-            {selectedLabels.length === 1 ? 'label' : 'labels'}
-          </span>
+          <span>{printBanner}</span>
         </div>
       )}
 
