@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { LabelItem, LabelLayout, MealPlacement } from '../types';
 import { ThermalLabel } from './ThermalLabel';
 import { printLabelsAsPdf } from '../utils/labelPdf';
+import { groupLabelsByMeal } from '../utils/labels';
 import { ArrowLeft, Printer, CheckCircle, AlertCircle, Check } from 'lucide-react';
 
 interface Screen4PrintPreviewProps {
@@ -36,10 +37,15 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
   }, [labels]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const labelGroups = useMemo(() => groupLabelsByMeal(labels), [labels]);
+  const orderedLabels = useMemo(
+    () => labelGroups.flatMap((group) => group.items),
+    [labelGroups]
+  );
 
   const selectedLabels = useMemo(
-    () => labels.filter((item) => selectedSet.has(item.id)),
-    [labels, selectedSet]
+    () => orderedLabels.filter((item) => selectedSet.has(item.id)),
+    [orderedLabels, selectedSet]
   );
 
   const allSelected = labels.length > 0 && selectedLabels.length === labels.length;
@@ -155,39 +161,57 @@ export const Screen4PrintPreview: React.FC<Screen4PrintPreviewProps> = ({
           </p>
         )}
 
-        <div className="flex flex-col items-center gap-3.5 w-full">
-          {labels.map((item) => {
-            const isSelected = selectedSet.has(item.id);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => toggleLabel(item.id)}
-                aria-pressed={isSelected}
-                className={`relative rounded-xl text-left transition-all active:scale-[0.985] focus:outline-none ${
-                  isSelected ? 'opacity-100' : 'opacity-40 grayscale-[20%]'
-                }`}
-              >
-                <ThermalLabel
-                  label={item}
-                  childFullName={activeChildFullName}
-                  formattedDate={formattedDate}
-                  layout={labelLayout}
-                  mealPlacement={mealPlacement}
-                />
+        <div className="flex flex-col items-center gap-5 w-full">
+          {labelGroups.map((group) => (
+            <section
+              key={group.meal ?? 'unassigned'}
+              className="flex flex-col items-center gap-3.5 w-full"
+            >
+              {group.meal && (
+                <div className="w-full max-w-[280px] flex items-center gap-2 px-1 -mb-1">
+                  <h2 className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                    {group.meal}
+                  </h2>
+                  <span className="text-[11px] text-neutral-400 font-medium">
+                    ({group.items.length})
+                  </span>
+                </div>
+              )}
 
-                {/* Selection Indicator Badge */}
-                <span
-                  className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#F7F7F5] shadow-xs transition-colors ${
-                    isSelected ? 'text-white' : 'bg-white text-transparent ring-1 ring-neutral-300'
-                  }`}
-                  style={isSelected ? { backgroundColor: activeChildColor } : undefined}
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                </span>
-              </button>
-            );
-          })}
+              {group.items.map((item) => {
+                const isSelected = selectedSet.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleLabel(item.id)}
+                    aria-pressed={isSelected}
+                    className={`relative rounded-xl text-left transition-all active:scale-[0.985] focus:outline-none ${
+                      isSelected ? 'opacity-100' : 'opacity-40 grayscale-[20%]'
+                    }`}
+                  >
+                    <ThermalLabel
+                      label={item}
+                      childFullName={activeChildFullName}
+                      formattedDate={formattedDate}
+                      layout={labelLayout}
+                      mealPlacement={mealPlacement}
+                    />
+
+                    {/* Selection Indicator Badge */}
+                    <span
+                      className={`absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#F7F7F5] shadow-xs transition-colors ${
+                        isSelected ? 'text-white' : 'bg-white text-transparent ring-1 ring-neutral-300'
+                      }`}
+                      style={isSelected ? { backgroundColor: activeChildColor } : undefined}
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    </span>
+                  </button>
+                );
+              })}
+            </section>
+          ))}
 
           {labels.length === 0 && (
             <div className="py-16 text-center text-neutral-400">

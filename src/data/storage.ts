@@ -1,5 +1,6 @@
 import { Child, DateFormat, FavoriteItem, LabelItem, LabelLayout, MealPlacement } from '../types';
 import { DEFAULT_CHILDREN, DEFAULT_FAVORITES, DEFAULT_LABELS } from './mockData';
+import { sortUnassignedDrinksFirst } from '../utils/labels';
 
 const STORAGE_KEYS = {
   CHILDREN: 'little_labels_children_v2',
@@ -9,6 +10,7 @@ const STORAGE_KEYS = {
   DATE_FORMAT: 'little_labels_date_format_v2',
   LABEL_LAYOUT: 'little_labels_layout_v2',
   MEAL_PLACEMENT: 'little_labels_meal_placement_v1',
+  UNASSIGNED_SORTED: 'little_labels_unassigned_sorted_v1',
 };
 
 const LEGACY_CHILDREN_KEY = 'little_labels_children';
@@ -106,8 +108,16 @@ export const storage = {
       const data = localStorage.getItem(STORAGE_KEYS.LABELS);
       if (data) {
         const parsed = JSON.parse(data);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          const alreadySorted = localStorage.getItem(STORAGE_KEYS.UNASSIGNED_SORTED) === '1';
+          if (!alreadySorted) {
+            localStorage.setItem(STORAGE_KEYS.UNASSIGNED_SORTED, '1');
+            return sortUnassignedDrinksFirst(parsed);
+          }
+          return parsed;
+        }
       }
+      localStorage.setItem(STORAGE_KEYS.UNASSIGNED_SORTED, '1');
     } catch (e) {
       console.warn('Failed to load labels from localStorage', e);
     }

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { ScreenId, Child, LabelItem, FavoriteItem, DateFormat, LabelLayout, MealPlacement, MealType } from './types';
 import { storage } from './data/storage';
 import { formatLabelDate, getTomorrowISO } from './utils/date';
+import { insertLabelItem, reorderChildLabel } from './utils/labels';
 import { DailyLabelsScreen } from './components/DailyLabelsScreen';
 import { Screen2AddEditLabel } from './components/Screen2AddEditLabel';
 import { Screen3Favorites } from './components/Screen3Favorites';
@@ -115,7 +116,7 @@ export const App: React.FC = () => {
       ounces: fav.defaultOunces ?? null,
       meal: fav.defaultMeal ?? null,
     };
-    setLabels((prev) => [...prev, newItem]);
+    setLabels((prev) => insertLabelItem(prev, newItem));
   };
 
   const handleAddNameDateOnly = () => {
@@ -127,7 +128,7 @@ export const App: React.FC = () => {
       meal: null,
       includeDate: true,
     };
-    setLabels((prev) => [...prev, newItem]);
+    setLabels((prev) => insertLabelItem(prev, newItem));
   };
 
   const handleAddNameOnly = () => {
@@ -139,7 +140,7 @@ export const App: React.FC = () => {
       meal: null,
       includeDate: false,
     };
-    setLabels((prev) => [...prev, newItem]);
+    setLabels((prev) => insertLabelItem(prev, newItem));
   };
 
   const handleToggleDate = (id: string) => {
@@ -170,6 +171,16 @@ export const App: React.FC = () => {
   const handleUpdateOunces = (id: string, nextOunces: number | null) => {
     setLabels((prev) =>
       prev.map((l) => (l.id === id ? { ...l, ounces: nextOunces } : l))
+    );
+  };
+
+  const handleReorderLabel = (
+    activeId: string,
+    targetMeal: MealType | null,
+    targetIndex: number
+  ) => {
+    setLabels((prev) =>
+      reorderChildLabel(prev, activeChild.id, activeId, targetMeal, targetIndex)
     );
   };
 
@@ -204,7 +215,9 @@ export const App: React.FC = () => {
         meal: data.meal,
         includeDate: data.includeDate,
       }));
-      setLabels((prev) => [...prev, ...newItems]);
+      setLabels((prev) =>
+        newItems.reduce((acc, item) => insertLabelItem(acc, item), prev)
+      );
     }
     setEditingLabel(null);
   };
@@ -280,6 +293,7 @@ export const App: React.FC = () => {
         onDuplicateLabel={handleDuplicateLabel}
         onRemoveLabel={handleRemoveLabel}
         onUpdateOunces={handleUpdateOunces}
+        onReorderLabel={handleReorderLabel}
         onOpenAddModal={() => {
           setEditingLabel(null);
           setIsAddEditOpen(true);

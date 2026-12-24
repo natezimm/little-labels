@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { Child, LabelItem, FavoriteItem } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Child, LabelItem, FavoriteItem, MealType } from '../types';
+import { groupLabelsByMeal, SECTION_ORDER } from '../utils/labels';
 import {
   Plus,
   Minus,
@@ -11,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  GripVertical,
 } from 'lucide-react';
 import {
   addDaysISO,
@@ -36,12 +38,32 @@ interface DailyLabelsScreenProps {
   onDuplicateLabel: (id: string) => void;
   onRemoveLabel: (id: string) => void;
   onUpdateOunces: (id: string, nextOunces: number | null) => void;
+  onReorderLabel: (
+    activeId: string,
+    targetMeal: MealType | null,
+    targetIndex: number
+  ) => void;
   onOpenAddModal: () => void;
   onOpenEditModal: (label: LabelItem) => void;
   onGoToPreview: () => void;
   onGoToFavorites: () => void;
   onGoToSettings: () => void;
 }
+
+interface ActiveDragState {
+  item: LabelItem;
+  originMeal: MealType | null;
+  originIndex: number;
+  startY: number;
+  startTop: number;
+  cardLeft: number;
+  cardWidth: number;
+  cardHeight: number;
+  targetMeal: MealType | null;
+  targetIndex: number;
+}
+
+const getSectionKey = (meal: MealType | null): string => meal ?? 'unassigned';
 
 export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
   childrenList,
@@ -60,6 +82,7 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
   onDuplicateLabel,
   onRemoveLabel,
   onUpdateOunces,
+  onReorderLabel,
   onOpenAddModal,
   onOpenEditModal,
   onGoToPreview,
@@ -67,10 +90,242 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
   onGoToSettings,
 }) => {
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const sectionElsRef = useRef<Record<string, HTMLElement | null>>({});
+  const rowElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const dragRef = useRef<ActiveDragState | null>(null);
+  const pointerYRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  const cleanupDragListenersRef = useRef<(() => void) | null>(null);
+  const [dragState, setDragState] = useState<ActiveDragState | null>(null);
+
   const todayISO = getTodayISO();
   const tomorrowISO = getTomorrowISO();
   const isToday = selectedDateISO === todayISO;
   const isTomorrow = selectedDateISO === tomorrowISO;
+  const labelGroups = useMemo(() => groupLabelsByMeal(labels), [labels]);
+
+  const itemsByMeal = useMemo(() => {
+    const map: Record<string, LabelItem[]> = {
+      unassigned: [],
+      Breakfast: [],
+      Lunch: [],
+      Snack: [],
+    };
+    for (const group of labelGroups) {
+      map[getSectionKey(group.meal)] = group.items;
+    }
+    return map;
+  }, [labelGroups]);
+
+  const itemsByMealRef = useRef(itemsByMeal);
+  itemsByMealRef.current = itemsByMeal;
+  const onReorderLabelRef = useRef(onReorderLabel);
+  onReorderLabelRef.current = onReorderLabel;
+
+  const isDraggingBlank = dragState ? dragState.item.contents.trim().length === 0 : false;
+
+  const displayedSections = useMemo(() => {
+    if (!dragState) return labelGroups;
+    if (isDraggingBlank) {
+      return labelGroups;
+    }
+    return SECTION_ORDER.map((meal) => ({
+      meal,
+      items: itemsByMeal[getSectionKey(meal)] || [],
+    }));
+  }, [dragState, isDraggingBlank, labelGroups, itemsByMeal]);
+
+  const stopAutoScroll = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  };
+
+  const finishDrag = (commit: boolean) => {
+    stopAutoScroll();
+    cleanupDragListenersRef.current?.();
+    cleanupDragListenersRef.current = null;
+
+    const current = dragRef.current;
+    dragRef.current = null;
+    setDragState(null);
+
+    if (commit && current) {
+      const sameMeal = current.targetMeal === current.originMeal;
+      const sameIndex = current.targetIndex === current.originIndex;
+      if (!sameMeal || !sameIndex) {
+        onReorderLabelRef.current(current.item.id, current.targetMeal, current.targetIndex);
+      }
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopAutoScroll();
+      cleanupDragListenersRef.current?.();
+      cleanupDragListenersRef.current = null;
+    };
+  }, []);
+
+  const updateDropTarget = (clientY: number) => {
+    const current = dragRef.current;
+    if (!current) return;
+
+    const dy = clientY - current.startY;
+    if (ghostRef.current) {
+      ghostRef.current.style.transform = `translate3d(0, ${dy}px, 0) scale(1.02)`;
+    }
+
+    const isBlank = current.item.contents.trim().length === 0;
+    const candidateMeals: Array<MealType | null> = isBlank ? [null] : SECTION_ORDER;
+
+    let bestMeal: MealType | null = current.targetMeal;
+    let bestDistance = Infinity;
+
+    for (const meal of candidateMeals) {
+      const el = sectionElsRef.current[getSectionKey(meal)];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (clientY >= rect.top - 8 && clientY <= rect.bottom + 8) {
+        bestMeal = meal;
+        bestDistance = 0;
+        break;
+      }
+      const dist = clientY < rect.top ? rect.top - clientY : clientY - rect.bottom;
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        bestMeal = meal;
+      }
+    }
+
+    const targetItems = (itemsByMealRef.current[getSectionKey(bestMeal)] || []).filter(
+      (item) => item.id !== current.item.id
+    );
+
+    let nextIndex = 0;
+    for (const item of targetItems) {
+      const rowEl = rowElsRef.current[item.id];
+      if (!rowEl) continue;
+      const rect = rowEl.getBoundingClientRect();
+      if (clientY > rect.top + rect.height / 2) {
+        nextIndex += 1;
+      }
+    }
+
+    if (bestMeal !== current.targetMeal || nextIndex !== current.targetIndex) {
+      const nextState: ActiveDragState = {
+        ...current,
+        targetMeal: bestMeal,
+        targetIndex: nextIndex,
+      };
+      dragRef.current = nextState;
+      setDragState(nextState);
+    }
+  };
+
+  const startAutoScrollLoop = () => {
+    const step = () => {
+      if (!dragRef.current) {
+        rafRef.current = null;
+        return;
+      }
+      const y = pointerYRef.current;
+      const vh = window.innerHeight;
+      const topThreshold = 130;
+      const bottomThreshold = vh - 100;
+      let delta = 0;
+
+      if (y < topThreshold) {
+        delta = -Math.ceil(((topThreshold - y) / topThreshold) * 10);
+      } else if (y > bottomThreshold) {
+        delta = Math.ceil(((y - bottomThreshold) / 100) * 10);
+      }
+
+      if (delta !== 0) {
+        const before = window.scrollY;
+        window.scrollBy(0, delta);
+        if (window.scrollY !== before) {
+          updateDropTarget(y);
+        }
+      }
+      rafRef.current = requestAnimationFrame(step);
+    };
+    rafRef.current = requestAnimationFrame(step);
+  };
+
+  const handleStartDrag = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    item: LabelItem,
+    meal: MealType | null,
+    originIndex: number
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const rowEl = rowElsRef.current[item.id];
+    if (!rowEl) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    cleanupDragListenersRef.current?.();
+
+    const rect = rowEl.getBoundingClientRect();
+    const initial: ActiveDragState = {
+      item,
+      originMeal: meal,
+      originIndex,
+      startY: e.clientY,
+      startTop: rect.top,
+      cardLeft: rect.left,
+      cardWidth: rect.width,
+      cardHeight: rect.height,
+      targetMeal: meal,
+      targetIndex: originIndex,
+    };
+
+    pointerYRef.current = e.clientY;
+    dragRef.current = initial;
+    setDragState(initial);
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      if (!dragRef.current) return;
+      pointerYRef.current = moveEvent.clientY;
+      updateDropTarget(moveEvent.clientY);
+    };
+
+    const onTouchMove = (touchEvent: TouchEvent) => {
+      if (dragRef.current && touchEvent.cancelable) {
+        touchEvent.preventDefault();
+      }
+    };
+
+    const onPointerUp = () => finishDrag(true);
+    const onPointerCancel = () => finishDrag(false);
+    const onKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') {
+        finishDrag(false);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('blur', onPointerCancel);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('keydown', onKeyDown);
+
+    cleanupDragListenersRef.current = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      window.removeEventListener('blur', onPointerCancel);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+
+    startAutoScrollLoop();
+  };
 
 
 
@@ -105,20 +360,41 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
     return 'bg-neutral-100/70 border-transparent text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700';
   };
 
-  const renderLabelRow = (item: LabelItem) => {
+  const renderLabelRowContent = (
+    item: LabelItem,
+    meal: MealType | null,
+    originIndex: number,
+    isGhost = false
+  ) => {
     const hasOunces = typeof item.ounces === 'number' && item.ounces > 0;
     const isBlankName = item.contents.trim().length === 0;
     const showDate = item.includeDate !== false;
 
     return (
-      <div
-        key={item.id}
-        className="px-3.5 py-2.5 flex items-center justify-between hover:bg-neutral-50/60 transition-colors gap-2"
-      >
-        {/* Item Title & Optional Meal / Date Badges */}
+      <>
+        {/* Drag Handle (Pointer Events for iOS touch + desktop mouse) */}
         <button
           type="button"
-          onClick={() => onOpenEditModal(item)}
+          aria-label="Drag to reorder or move meal"
+          onPointerDown={
+            isGhost ? undefined : (e) => handleStartDrag(e, item, meal, originIndex)
+          }
+          onClick={(e) => e.stopPropagation()}
+          style={{ WebkitTouchCallout: 'none' }}
+          className={`w-10 h-11 -my-2 -mr-1 flex items-center justify-center shrink-0 rounded-xl touch-none select-none transition-colors ${
+            isGhost
+              ? 'text-neutral-400 cursor-grabbing'
+              : 'text-neutral-300 hover:text-neutral-500 active:text-neutral-700 cursor-grab active:cursor-grabbing'
+          }`}
+          title="Drag to reorder or move meal"
+        >
+          <GripVertical className="w-4 h-4" />
+        </button>
+
+        {/* Item Title & Optional No Date Badge */}
+        <button
+          type="button"
+          onClick={isGhost ? undefined : () => onOpenEditModal(item)}
           className="min-w-0 flex-1 text-left py-0.5 focus:outline-hidden flex items-center gap-2"
         >
           <span
@@ -130,11 +406,6 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           >
             {isBlankName ? (showDate ? 'Name & Date' : 'Name only') : item.contents}
           </span>
-          {!isBlankName && item.meal && (
-            <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-600 border border-neutral-200/70">
-              {item.meal}
-            </span>
-          )}
           {!isBlankName && !showDate && (
             <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-neutral-100 text-neutral-400">
               No Date
@@ -147,7 +418,7 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           {isBlankName && (
             <button
               type="button"
-              onClick={() => onToggleDate(item.id)}
+              onClick={isGhost ? undefined : () => onToggleDate(item.id)}
               className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-all active:scale-95 ${
                 showDate
                   ? 'bg-neutral-100 border-neutral-200/80 text-neutral-700 hover:bg-neutral-200/70'
@@ -162,8 +433,10 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
             <div className="flex items-center bg-neutral-100/90 rounded-lg p-0.5 border border-neutral-200/60">
               <button
                 type="button"
-                onClick={() =>
-                  onUpdateOunces(item.id, Math.max(1, (item.ounces || 6) - 1))
+                onClick={
+                  isGhost
+                    ? undefined
+                    : () => onUpdateOunces(item.id, Math.max(1, (item.ounces || 6) - 1))
                 }
                 className="w-6 h-6 flex items-center justify-center text-neutral-600 hover:text-neutral-900 bg-white rounded-md shadow-2xs active:scale-90 transition-transform"
                 title="Decrease 1 oz"
@@ -175,8 +448,10 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() =>
-                  onUpdateOunces(item.id, Math.min(24, (item.ounces || 6) + 1))
+                onClick={
+                  isGhost
+                    ? undefined
+                    : () => onUpdateOunces(item.id, Math.min(24, (item.ounces || 6) + 1))
                 }
                 className="w-6 h-6 flex items-center justify-center text-neutral-600 hover:text-neutral-900 bg-white rounded-md shadow-2xs active:scale-90 transition-transform"
                 title="Increase 1 oz"
@@ -189,7 +464,7 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           {/* Duplicate Symbol */}
           <button
             type="button"
-            onClick={() => onDuplicateLabel(item.id)}
+            onClick={isGhost ? undefined : () => onDuplicateLabel(item.id)}
             className="p-1.5 text-neutral-400 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg active:scale-95 transition-all"
             title="Duplicate"
           >
@@ -199,13 +474,52 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           {/* Remove */}
           <button
             type="button"
-            onClick={() => onRemoveLabel(item.id)}
+            onClick={isGhost ? undefined : () => onRemoveLabel(item.id)}
             className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             title="Remove"
           >
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
+      </>
+    );
+  };
+
+  const renderDropIndicator = (position: 'top' | 'bottom') => (
+    <div
+      className={`pointer-events-none absolute left-2 right-2 h-0.5 z-10 flex items-center ${
+        position === 'top' ? 'top-0 -translate-y-1/2' : 'bottom-0 translate-y-1/2'
+      }`}
+      style={{ backgroundColor: activeChild.color }}
+    >
+      <span
+        className="w-2 h-2 rounded-full -ml-0.5 shrink-0"
+        style={{ backgroundColor: activeChild.color }}
+      />
+    </div>
+  );
+
+  const renderLabelRow = (
+    item: LabelItem,
+    meal: MealType | null,
+    originIndex: number,
+    indicator: 'top' | 'bottom' | null
+  ) => {
+    const isBeingDragged = dragState?.item.id === item.id;
+
+    return (
+      <div
+        key={item.id}
+        ref={(el) => {
+          rowElsRef.current[item.id] = el;
+        }}
+        className={`relative pl-0.5 pr-3 py-2.5 flex items-center justify-between gap-1.5 first:rounded-t-2xl last:rounded-b-2xl transition-opacity ${
+          isBeingDragged ? 'opacity-25 bg-neutral-50' : 'hover:bg-neutral-50/60'
+        }`}
+      >
+        {indicator === 'top' && renderDropIndicator('top')}
+        {renderLabelRowContent(item, meal, originIndex)}
+        {indicator === 'bottom' && renderDropIndicator('bottom')}
       </div>
     );
   };
@@ -488,25 +802,99 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           </div>
         </section>
 
-        {/* Unified Labels List */}
-        {labels.length > 0 && (
-          <section>
-            <div className="flex justify-between items-baseline mb-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
-                  Labels
-                </h2>
-                <span className="text-[11px] text-neutral-400 font-medium">
-                  ({labels.length})
-                </span>
-              </div>
-            </div>
+        {/* Labels Grouped: Unlabeled top section (drinks & other), then Breakfast, Lunch, Snack */}
+        {displayedSections.map((group) => {
+          const sectionKey = getSectionKey(group.meal);
+          const isTargetSection =
+            dragState !== null && dragState.targetMeal === group.meal;
+          const isNoOpDrop =
+            isTargetSection &&
+            dragState.targetMeal === dragState.originMeal &&
+            dragState.targetIndex === dragState.originIndex;
+          const showIndicator = isTargetSection && !isNoOpDrop && group.items.length > 0;
+          const nonDragged = dragState
+            ? group.items.filter((item) => item.id !== dragState.item.id)
+            : group.items;
 
-            <div className="bg-white rounded-2xl border border-neutral-200/80 shadow-2xs divide-y divide-neutral-100 overflow-hidden">
-              {labels.map(renderLabelRow)}
-            </div>
-          </section>
-        )}
+          return (
+            <section
+              key={sectionKey}
+              ref={(el) => {
+                sectionElsRef.current[sectionKey] = el;
+              }}
+            >
+              {group.meal && (
+                <div className="flex justify-between items-baseline mb-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-semibold text-neutral-600 uppercase tracking-wider">
+                      {group.meal}
+                    </h2>
+                    {group.items.length > 0 && (
+                      <span className="text-[11px] text-neutral-400 font-medium">
+                        ({group.items.length})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {group.items.length > 0 ? (
+                <div
+                  className={`bg-white rounded-2xl border shadow-2xs divide-y divide-neutral-100 transition-colors ${
+                    isTargetSection && dragState.originMeal !== group.meal
+                      ? ''
+                      : 'border-neutral-200/80'
+                  }`}
+                  style={
+                    isTargetSection && dragState.originMeal !== group.meal
+                      ? {
+                          borderColor: activeChild.color,
+                          boxShadow: `0 0 0 1px ${activeChild.color}`,
+                        }
+                      : undefined
+                  }
+                >
+                  {group.items.map((item, idx) => {
+                    let indicator: 'top' | 'bottom' | null = null;
+                    if (showIndicator && nonDragged.length > 0) {
+                      const targetNonDraggedIdx = dragState.targetIndex;
+                      const posInNonDragged = nonDragged.findIndex(
+                        (nd) => nd.id === item.id
+                      );
+                      if (posInNonDragged !== -1) {
+                        if (posInNonDragged === targetNonDraggedIdx) {
+                          indicator = 'top';
+                        } else if (
+                          targetNonDraggedIdx === nonDragged.length &&
+                          posInNonDragged === nonDragged.length - 1
+                        ) {
+                          indicator = 'bottom';
+                        }
+                      }
+                    }
+                    return renderLabelRow(item, group.meal, idx, indicator);
+                  })}
+                </div>
+              ) : (
+                <div
+                  className={`rounded-2xl border-2 border-dashed px-4 py-3.5 text-center text-xs font-medium transition-colors ${
+                    isTargetSection ? 'text-neutral-800' : 'border-neutral-200/90 text-neutral-400 bg-white/50'
+                  }`}
+                  style={
+                    isTargetSection
+                      ? {
+                          borderColor: activeChild.color,
+                          backgroundColor: `${activeChild.color}12`,
+                        }
+                      : undefined
+                  }
+                >
+                  {group.meal ? `Drop to move to ${group.meal}` : 'Drop here (no meal)'}
+                </div>
+              )}
+            </section>
+          );
+        })}
 
         {/* Empty State */}
         {labels.length === 0 && (
@@ -550,6 +938,31 @@ export const DailyLabelsScreen: React.FC<DailyLabelsScreenProps> = ({
           <span>Preview & Print</span>
         </button>
       </div>
+      {/* Floating Drag Ghost Preview */}
+      {dragState && (
+        <div
+          ref={ghostRef}
+          aria-hidden="true"
+          className="fixed z-50 pointer-events-none pl-0.5 pr-3 py-2.5 flex items-center justify-between gap-1.5 bg-white rounded-2xl shadow-xl border select-none"
+          style={{
+            left: dragState.cardLeft,
+            top: dragState.startTop,
+            width: dragState.cardWidth,
+            height: dragState.cardHeight,
+            borderColor: activeChild.color,
+            boxShadow: `0 16px 32px rgba(0,0,0,0.14), 0 0 0 1px ${activeChild.color}`,
+            transform: 'translate3d(0, 0, 0) scale(1.02)',
+            willChange: 'transform',
+          }}
+        >
+          {renderLabelRowContent(
+            dragState.item,
+            dragState.originMeal,
+            dragState.originIndex,
+            true
+          )}
+        </div>
+      )}
     </div>
   );
 };

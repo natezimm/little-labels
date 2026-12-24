@@ -26,18 +26,21 @@ export const DEFAULT_LABELS: LabelItem[] = [
     childId: 'child-1',
     contents: 'Scrambled eggs',
     ounces: null,
+    meal: 'Breakfast',
   },
   {
     id: 'l2',
     childId: 'child-1',
     contents: 'Pasta',
     ounces: null,
+    meal: 'Lunch',
   },
   {
     id: 'l3',
     childId: 'child-1',
     contents: 'Crunchies',
     ounces: null,
+    meal: 'Snack',
   },
   {
     id: 'l4',
@@ -87,6 +90,7 @@ export const DEFAULT_LABELS: LabelItem[] = [
     childId: 'child-2',
     contents: 'Oatmeal',
     ounces: null,
+    meal: 'Breakfast',
   },
 ];
 
@@ -109,24 +113,28 @@ export const DEFAULT_FAVORITES: FavoriteItem[] = [
     childId: 'child-1',
     title: 'Scrambled eggs',
     defaultOunces: null,
+    defaultMeal: 'Breakfast',
   },
   {
     id: 'f4',
     childId: 'child-1',
     title: 'Pasta',
     defaultOunces: null,
+    defaultMeal: 'Lunch',
   },
   {
     id: 'f5',
     childId: 'child-1',
     title: 'Crunchies',
     defaultOunces: null,
+    defaultMeal: 'Snack',
   },
   {
     id: 'f6',
     childId: 'child-1',
     title: 'Sliced bananas',
     defaultOunces: null,
+    defaultMeal: 'Snack',
   },
 
   // Child 2's own quick-add favorites
@@ -153,11 +161,13 @@ export const DEFAULT_FAVORITES: FavoriteItem[] = [
     childId: 'child-2',
     title: 'Oatmeal',
     defaultOunces: null,
+    defaultMeal: 'Breakfast',
   },
   {
     id: 'f11',
     childId: 'child-2',
     title: 'Yogurt',
     defaultOunces: null,
+    defaultMeal: 'Snack',
   },
 ];
