@@ -35,7 +35,7 @@ The active codebase in `src/` implements the refined **Little Labels** experienc
 - `src/components/DailyLabelsScreen.tsx`: The primary daily workflow combining Concept A's crisp minimal iOS shell with Concept C's speed mechanisms, color-coded child identity tabs, neutral food rows, 1 oz bottle steppers, and the duplicate symbol icon.
 - `src/components/Screen2AddEditLabel.tsx`: Bottom sheet for adding/editing labels with ounce presets for liquids.
 - `src/components/Screen3Favorites.tsx`: Searchable favorites library.
-- `src/components/Screen4PrintPreview.tsx`: Realistic 1:1 Brother QL DK-1209 (2.1" × 1.1") thermal label simulation.
+- `src/components/Screen4PrintPreview.tsx`: Realistic 1:1 Brother QL DK-1209 (2.4" × 1.1" / 62 × 29 mm) thermal label simulation.
 - `src/components/Screen5Settings.tsx`: Child profiles with on-device `localStorage` management and printer hardware setup.
 - `src/components/DesktopLayout.tsx`: 3-column desktop productivity workspace.
 - `src/components/ThermalLabel.tsx`: Brother QL thermal sticker renderer.

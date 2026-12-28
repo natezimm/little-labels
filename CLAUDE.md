@@ -4,7 +4,7 @@ Guidance and architectural conventions for Claude Code and AI coding agents work
 
 ## Project Overview
 
-**Little Labels** is a lightweight, mobile-first web application for parents preparing daily food, drink, snack, and bottle labels for childcare, daycare, preschool, and school using Brother QL series thermal label printers (such as the Brother QL-810W with DK-1209 2.1" × 1.1" die-cut labels).
+**Little Labels** is a lightweight, mobile-first web application for parents preparing daily food, drink, snack, and bottle labels for childcare, daycare, preschool, and school using Brother QL series thermal label printers (such as the Brother QL-810W with DK-1209 2.4" × 1.1" (62 × 29 mm) die-cut small address labels).
 
 ## Critical Privacy Rule (Strictly Enforced)
 
@@ -36,7 +36,7 @@ npm run preview   # Preview production build locally
   - `Screen3Favorites.tsx`: Per-child saved items manager for editing Quick Add chips.
   - `Screen4PrintPreview.tsx`: 1:1 physical thermal roll preview and print trigger.
   - `Screen5Settings.tsx`: Child profile editor (name + 8-color theme palette), Label Layout selector (`split-header`, `stacked`, `centered`), US Date Format selector (`MM/DD/YY`, `M/D/YY`, `MM/DD`, `MM-DD`, `MMM D`, `MMM Do`), and Brother QL printer model selector.
-  - `ThermalLabel.tsx`: Pure black-and-white 2.1" × 1.1" sticker component supporting `split-header`, `stacked`, and `centered` layouts.
+  - `ThermalLabel.tsx`: Pure black-and-white 2.4" × 1.1" sticker component supporting `split-header`, `stacked`, and `centered` layouts.
 
 ## Design & UX Principles
 

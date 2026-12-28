@@ -10,7 +10,7 @@ Inspired by the calm, tactile simplicity of Things 3 and Apple Reminders, **Litt
 - **100% On-Device Privacy:** Child names, saved quick-add items, daily label batches, and formatting preferences live exclusively in your browser's `localStorage`. Default profiles use generic placeholders (`Child 1 LastName`, `Child 2 LastName`) so personal family data never touches source control or external servers.
 - **Independent Per-Child Workflows:** Each child has their own daily label batch and their own saved Quick Add items (for example, school lunchbox items and water bottles for an older child, or daycare formula bottles and purees for an infant).
 - **Bottles & Drinks vs. Food & Snacks:** Automatically organizes labels with fluid ounces into **Bottles & Drinks** (with inline `[-]` / `[+]` 1 oz steppers from `0.5` to `32 oz`) and solid lunch or snack items into **Food & Snacks** (clean, uncluttered rows without unnecessary amounts).
-- **Customizable Sticker Layouts:** Choose between three pre-calibrated layouts for Brother DK-1209 (`2.1" × 1.1"`) removable thermal stickers:
+- **Customizable Sticker Layouts:** Choose between three pre-calibrated layouts for Brother DK-1209 (`2.4" × 1.1"` / `62 × 29 mm`) small address thermal labels:
   - **Split Header (Default):** Child name on the left, date on the right, and food or drink contents below.
   - **Stacked:** Child name on line 1, date on line 2, and contents on line 3.
   - **Centered:** Balanced center alignment across all lines.
@@ -33,7 +33,7 @@ Inspired by the calm, tactile simplicity of Things 3 and Apple Reminders, **Litt
 │   │   ├── Screen3Favorites.tsx      # Screen 3: Per-child saved items manager
 │   │   ├── Screen4PrintPreview.tsx   # Screen 4: 1:1 Brother QL sticker roll preview
 │   │   ├── Screen5Settings.tsx       # Screen 5: Profiles, layouts, date formats & printer
-│   │   └── ThermalLabel.tsx          # 2.1" × 1.1" monochrome sticker renderer
+│   │   └── ThermalLabel.tsx          # 2.4" × 1.1" monochrome sticker renderer
 │   ├── data/
 │   │   ├── mockData.ts           # Generic initial placeholder data (Child 1, Child 2)
 │   │   └── storage.ts            # LocalStorage persistence layer
